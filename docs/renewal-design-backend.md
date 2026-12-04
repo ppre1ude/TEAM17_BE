@@ -205,6 +205,8 @@ erDiagram
     bigint id PK
     varchar name UK
     bigint usage_count
+    datetime created_at
+    datetime updated_at
   }
 ```
 
@@ -226,8 +228,8 @@ erDiagram
 ### 7.3 규칙
 
 - **팩 합계는 품목 가격의 합이다.** 응답의 `price`는 서버가 계산한다. 요청에 `price`가 와도 받지 않는다.
-- **팩은 지워도 행이 남는다.** 지우면 `deleted_at`을 채운다. 지워진 팩은 목록과 상세(404)에서 빠지고, 그 팩의 후기는 남아서 `packDeleted: true`로 보인다(그림 9.2). 지워진 팩의 댓글·좋아요·저장은 어디에도 나오지 않는다.
-- **세는 칸(`*_count`)은 표의 실제 행 수와 같아야 한다.** 행을 더하고 지우는 같은 트랜잭션에서 고친다. 후기 수(`review_count`)도 같다.
+- **팩은 지워도 행이 남는다.** 지우면 `deleted_at`을 채운다. 지워진 팩은 목록과 상세(404)에서 빠지고, 그 팩의 후기는 남아서 `packDeleted: true`로 보인다(그림 9.5). 지워진 팩의 댓글·좋아요·저장은 어디에도 나오지 않는다.
+- **세는 칸(`*_count`)은 표의 실제 행 수와 같아야 한다.** 행을 더하고 지우는 같은 트랜잭션에서 고친다. 후기 수(`review_count`)도 같다. 팩·후기·댓글의 내용을 고칠 때는 바뀐 칸만 쓴다. 모든 칸을 쓰면 고치는 사이 다른 요청이 올린 세는 칸을 옛 값으로 덮는다.
 - **(어시스턴트 판단) 회원 정보는 서비스가 쓰는 것만 받는다.** 생년월일·성별·전화번호는 화면 어디에서도 쓰지 않는데, 받아 두면 보관 책임과 개인정보 처리방침이 따라온다. 응답의 작성자 `name`에는 닉네임을 넣는다.
 - **(어시스턴트 판단) 리프레시 토큰은 DB에 저장하지 않는다.** 지금은 회원 행에 하나만 저장해서, 다른 기기나 다른 사람이 같은 계정으로 로그인하면 앞 사람의 로그인이 30분 뒤 풀린다. 데모 계정은 여러 사람이 동시에 쓰므로 이 방식이 맞지 않는다. 서명과 만료, 회원 활성 여부로만 확인한다. 잃는 것: 훔친 리프레시 토큰을 만료(14일) 전에 무효로 만들 수 없다.
 - **(어시스턴트 판단) 토큰에는 이메일 대신 회원 번호를 담는다.** 카카오 회원은 이메일이 없을 수 있다.
@@ -236,9 +238,10 @@ erDiagram
 ### 7.4 처음 데이터
 
 - 취미 6개: 베이킹, 캠핑, 러닝, 독서, 헬스, 요리. 번호는 프론트엔드 `src/constants/categories.ts`와 같게 둔다.
-- 운영 계정: 닉네임 "장비빨", 역할 ADMIN. 관리자 화면에도 이 계정으로 들어간다. 로그인할 이메일과 비밀번호는 배포 설정(`ADMIN_EMAIL`, `ADMIN_PASSWORD`)으로 사용자가 넣는다. 공개 저장소에 적지 않는다.
-- 데모 계정: 닉네임 "데모 계정", provider `DEMO`, 비밀번호 없음. `POST /api/auth/demo`로만 들어간다.
-- 팩 17개(품목 83개): 프론트엔드 `src/mocks/fixtures/seed.json`의 팩을 운영 계정의 글로 넣는다. 작성일은 시드의 값(가격을 확인한 날, 2026-11-30)을 그대로 쓴다. 사진은 없다. 좋아요·저장·댓글 수는 0에서 시작한다.
+- 운영 계정(회원 1번): 닉네임 "장비빨", 역할 ADMIN. 관리자 화면에도 이 계정으로 들어간다. 로그인할 이메일과 비밀번호는 배포 설정(`ADMIN_EMAIL`, `ADMIN_PASSWORD`)으로 사용자가 넣는다. 공개 저장소에 적지 않는다. 서버가 뜰 때마다 그 값으로 맞춘다. 둘 중 하나라도 없거나 그 이메일을 다른 회원이 쓰고 있으면 바꾸지 않고 로그만 남긴다(서버는 뜬다).
+- 데모 계정(회원 2번): 닉네임 "데모 계정", provider `DEMO`, 비밀번호 없음. `POST /api/auth/demo`로만 들어간다.
+- 팩 17개(품목 83개): 프론트엔드 `src/mocks/fixtures/seed.json`의 팩을 운영 계정의 글로 넣는다. 작성일은 시드의 값(가격을 확인한 날, 2026-11-30)을 그대로 쓴다. 사진은 없다. 좋아요·저장·댓글 수는 0에서 시작한다. 해시태그 39개와 팩마다의 순서도 시드 그대로 넣는다.
+- 처음 데이터는 `scripts/seed-to-sql.mjs`가 시드에서 만든 `V2__seed.sql`이다. 직접 고치지 않는다.
 - 후기는 넣지 않는다(도메인 문서 8장).
 
 ## 8. API
@@ -262,14 +265,14 @@ erDiagram
 | `POST /api/starterPack/packs`, `PATCH /api/starterPack/packs/{id}` | 품목마다 이름·가격 필수, 링크는 선택(프론트엔드 팩 작성 설계와 같다). 팩 `price`는 받지 않는다                                                    |
 | `DELETE /api/starterPack/packs/{id}`                    | 행을 지우지 않고 `deleted_at`을 채운다                                                                            |
 | `POST /api/starterPack/packs/{id}/like`, `.../bookmark`  | 그대로                                                                                                           |
-| `GET`·`POST /api/starterPack/{packId}/comments`         | 작성자 `name`은 닉네임. `isMine`, `likeCount`, `isLiked`를 채운다                                                  |
+| `GET`·`POST /api/starterPack/{packId}/comments`         | 작성자 `name`은 닉네임. `isMine`, `likeCount`, `isLiked`를 채운다. 목록은 먼저 쓴 순서이고 요청의 `sort`는 따르지 않는다. 내용은 쓴 그대로 저장한다 |
 | `PUT`·`DELETE /api/starterPack/comments/{commentId}`     | 그대로                                                                                                           |
 | `POST /api/starterPack/comments/{commentId}/like`       | 새 API. 댓글 좋아요                                                                                               |
 | `GET /api/feeds`                                        | `packId`, `categoryId`, `memberId`로 거른다. 응답에 `packId`, `packDeleted`를 더하고 `category`는 팩의 취미로 채운다 |
 | `POST /api/feeds`, `PATCH /api/feeds/{id}`               | `packId` 필수(수정 때는 바꾸지 않음). 취미와 해시태그는 받지 않는다                                                 |
 | `DELETE /api/feeds/{id}`, `POST /api/feeds/{id}/like`    | 그대로                                                                                                           |
-| `POST /api/s3/presigned-urls?dirName=`                  | Railway 저장소의 올릴 주소를 준다. `fileUrl`은 `/api/files/{key}`(9.4)                                            |
-| `GET /api/files/{key}`                                  | 새 API. 그 순간에만 쓸 수 있는 보기 주소로 302 이동한다                                                            |
+| `POST /api/s3/presigned-urls?dirName=`                  | Railway 저장소의 올릴 주소(10분)를 준다. 한 번에 10개까지. `fileUrl`은 `/api/files/{key}`(9.4)                      |
+| `GET /api/files/{key}`                                  | 새 API. 그 순간에만 쓸 수 있는 보기 주소(1시간)로 302 이동한다. `{key}`는 `{dir}/{name}` 두 마디다                  |
 
 오류 응답은 `{ "message": "..." }`다. 지금의 `errorMessage` 칸 이름을 `message`로 바꾼다. 프론트엔드가 `message`를 읽는다.
 
@@ -387,7 +390,8 @@ sequenceDiagram
 
 - Railway 저장소는 공개 설정이 없다. 그래서 DB에는 `/api/files/{key}`를 저장하고, 볼 때마다 서버가 보기 주소로 보낸다(Railway 공식 안내의 방식). 저장소에서 내려가는 트래픽은 무료다.
 - 브라우저가 저장소에 바로 올리려면 저장소에 CORS(화면 도메인의 PUT 허용)를 설정한다.
-- `dirName`은 프론트엔드가 보내는 `packs`, `feed`만 받는다. `contentType`은 JPEG, PNG, WebP, GIF만 받는다.
+- `dirName`은 프론트엔드가 보내는 `packs`, `feed`만 받는다. `contentType`은 JPEG, PNG, WebP, GIF만 받는다. 올릴 주소는 10분 동안 쓸 수 있고 한 번에 10개까지 준다.
+- 보기 주소는 1시간 동안 쓸 수 있고, 이동 응답은 브라우저가 30분 동안 기억한다(`Cache-Control: private, max-age=1800`).
 - (어시스턴트 판단) 사진 주소에는 올린 회원의 번호가 들어가고(위 그림의 `7-`), 팩·후기에는 작성자가 올린 사진 주소만 넣을 수 있다. 남의 사진 주소를 내 글에 넣었다가 지워서 남의 사진 파일을 지우는 일을 막는다.
 - 프론트엔드는 올릴 때 보내던 `x-amz-acl: public-read` 헤더를 지운다(11장).
 - 팩·후기를 지우거나 사진을 바꾸면 서버가 예전 사진 파일도 지운다(목 서버와 같다). 팩은 "지워짐" 표시로 행이 남지만 화면에 다시 나오지 않으므로 사진은 지운다.
@@ -421,6 +425,7 @@ flowchart TD
 - 사용자가 직접 지울 때와 같은 서비스 코드를 쓴다. 그래야 세는 칸과 "삭제된 팩이에요" 규칙이 그대로 지켜진다.
 - 데모 계정의 팩에 다른 회원이 남긴 후기는 남고 "삭제된 팩이에요"로 보인다.
 - 서버가 한 대라서 예약 작업이 두 번 돌 걱정은 없다.
+- 되돌리기 전체가 트랜잭션 하나다. 중간에 실패하면 DB는 되돌아가고 로그에 남는다. 지워진 팩에 남아 있던 데모 계정의 좋아요·저장도 지운다.
 
 ### 9.7 회원 탈퇴
 
@@ -452,7 +457,7 @@ flowchart TD
 
 - DB 구조는 Flyway로 관리한다. `V1`이 7장의 표를 만들고 `V2`가 처음 데이터를 넣는다. JPA는 `ddl-auto: validate`로 표가 코드와 맞는지만 확인한다.
 - (어시스턴트 판단) 포크의 `develop`에 합쳐지면 Railway가 배포한다. GitHub Actions의 테스트가 통과해야 배포한다(Railway의 "CI를 기다림" 설정).
-- 설정값 이름: `SPRING_PROFILES_ACTIVE`, DB 접속 정보, `JWT_SECRET`, `KAKAO_CLIENT_ID`, `KAKAO_CLIENT_SECRET`, `KAKAO_ADMIN_KEY`, `KAKAO_REDIRECT_URI`, `FRONTEND_URL`, 저장소 접속 정보, `ADMIN_EMAIL`, `ADMIN_PASSWORD`. 값은 사용자가 Railway 화면에서 넣는다. 저장소에 값을 올리지 않는다.
+- 설정값 이름: `SPRING_PROFILES_ACTIVE`, DB 접속 정보, `JWT_SECRET`, `KAKAO_CLIENT_ID`, `KAKAO_CLIENT_SECRET`, `KAKAO_ADMIN_KEY`, `KAKAO_REDIRECT_URI`, `FRONTEND_URL`, 저장소 접속 정보(`STORAGE_*`), `ADMIN_EMAIL`, `ADMIN_PASSWORD`. 이름 전체는 `.env.example`에 있다. 값은 사용자가 Railway 화면에서 넣는다. 저장소에 값을 올리지 않는다.
 - (어시스턴트 판단) 서버·DB·저장소는 Railway에서 고를 수 있는 지역 중 한국에서 가장 가까운 곳에 둔다. 고른 지역은 처리방침의 "국외 이전"에 적는다.
 
 ### 10.2 Vercel
