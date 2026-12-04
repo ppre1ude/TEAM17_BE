@@ -148,6 +148,7 @@ erDiagram
     varchar profile_image_url
     varchar role "USER, ADMIN"
     boolean is_active
+    datetime withdrawn_at "탈퇴한 때"
     datetime created_at
     datetime updated_at
   }
@@ -235,14 +236,14 @@ erDiagram
 ### 7.4 처음 데이터
 
 - 취미 6개: 베이킹, 캠핑, 러닝, 독서, 헬스, 요리. 번호는 프론트엔드 `src/constants/categories.ts`와 같게 둔다.
-- 운영 계정: 닉네임 "장비빨", 역할 ADMIN. 관리자 화면에도 이 계정으로 들어간다. 비밀번호는 배포 설정(`ADMIN_PASSWORD`)으로 사용자가 넣는다.
+- 운영 계정: 닉네임 "장비빨", 역할 ADMIN. 관리자 화면에도 이 계정으로 들어간다. 로그인할 이메일과 비밀번호는 배포 설정(`ADMIN_EMAIL`, `ADMIN_PASSWORD`)으로 사용자가 넣는다. 공개 저장소에 적지 않는다.
 - 데모 계정: 닉네임 "데모 계정", provider `DEMO`, 비밀번호 없음. `POST /api/auth/demo`로만 들어간다.
 - 팩 17개(품목 83개): 프론트엔드 `src/mocks/fixtures/seed.json`의 팩을 운영 계정의 글로 넣는다. 작성일은 시드의 값(가격을 확인한 날, 2026-11-30)을 그대로 쓴다. 사진은 없다. 좋아요·저장·댓글 수는 0에서 시작한다.
 - 후기는 넣지 않는다(도메인 문서 8장).
 
 ## 8. API
 
-**계약은 목 서버다.** 프론트엔드 `src/mocks/handlers/`가 흉내 내는 요청과 응답이 백엔드의 정답이다. 같은 요청에 같은 칸 이름, 같은 타입, 같은 상태 코드로 답한다. 목 서버가 흉내 내지 않는 로그인 관련 API(CSRF 토큰, 가입, 카카오 콜백)는 이 장에서 정한다.
+**계약은 목 서버다.** 프론트엔드 `src/mocks/handlers/`가 흉내 내는 요청과 응답이 백엔드의 정답이다. 같은 요청에 같은 칸 이름과 같은 타입으로 답하고, 오류일 때는 같은 상태 코드(400·401·403·404)로 답한다. 성공일 때는 2xx면 된다(백엔드는 만들기에 201을 주고, 화면은 둘을 가리지 않는다). 목 서버가 흉내 내지 않는 로그인 관련 API(CSRF 토큰, 가입, 카카오 콜백)는 이 장에서 정한다.
 
 ### 8.1 남기는 API
 
@@ -253,7 +254,7 @@ erDiagram
 | `POST /api/auth/login`                                  | 쿠키 속성(8.3)                                                                                                   |
 | `POST /api/auth/demo`                                   | 새 API. 데모 계정으로 로그인한다                                                                                  |
 | `POST /api/auth/logout`, `POST /api/auth/refresh`        | 리프레시 토큰을 DB에서 찾지 않는다(7.3)                                                                           |
-| `GET /api/auth/me`                                      | 목 서버처럼 `userId`, `email`, `nickname`, `profileImageUrl`만 준다                                                |
+| `GET /api/auth/me`                                      | `userId`, `email`, `nickname`, `profileImageUrl`, `provider`만 준다. `provider`는 데모 계정에 탈퇴 버튼을 숨기는 데 쓴다. 목 서버도 이렇게 맞춘다 |
 | `DELETE /api/auth/me`                                   | 새 API. 회원 탈퇴(9.7). 목 서버에도 더한다                                                                          |
 | `GET /api/auth/kakao/callback`                          | 돌아갈 주소를 설정값과 `state`로 정한다(9.3)                                                                      |
 | `GET /api/starterPack/packs`, `GET /api/starterPack/categories/{id}/packs` | 지워진 팩을 뺀다. 응답에 `reviewCount`, `createdAt`, `updatedAt`, 품목 `price`를 더한다. 나눠 받지 않고 전부 준다 |
@@ -312,7 +313,10 @@ sequenceDiagram
   B->>V: POST /api/auth/login (또는 /api/auth/demo)<br/>X-XSRF-TOKEN 헤더
   V->>A: 그대로 넘김
   A->>D: 회원 찾기, 비밀번호 확인(데모는 생략)
-  A-->>B: Set-Cookie jwt_token, refresh_token<br/>본문: 회원 정보
+  A-->>B: Set-Cookie jwt_token, refresh_token<br/>본문 없음
+  B->>V: GET /api/auth/me
+  V->>A: 그대로 넘김
+  A-->>B: 회원 정보
   Note over B: 쿠키의 주인은 화면 도메인이다
 ```
 
@@ -368,11 +372,11 @@ sequenceDiagram
   participant A as api 서비스
   participant S as Railway 저장소
   B->>A: POST /api/s3/presigned-urls?dirName=packs<br/>{files:[{fileName, contentType}]}
-  A-->>B: [{presignedUrl, fileUrl: /api/files/packs/uuid.jpg}]
+  A-->>B: [{presignedUrl, fileUrl: /api/files/packs/7-uuid.jpg}]
   B->>S: PUT presignedUrl (사진 파일)
   S-->>B: 200
   Note over B: 팩·후기 저장 요청에 fileUrl을 담는다
-  B->>A: GET /api/files/packs/uuid.jpg (img src)
+  B->>A: GET /api/files/packs/7-uuid.jpg (img src)
   A-->>B: 302 그 순간에만 쓸 수 있는 보기 주소
   B->>S: GET 보기 주소
   S-->>B: 사진
@@ -381,6 +385,7 @@ sequenceDiagram
 - Railway 저장소는 공개 설정이 없다. 그래서 DB에는 `/api/files/{key}`를 저장하고, 볼 때마다 서버가 보기 주소로 보낸다(Railway 공식 안내의 방식). 저장소에서 내려가는 트래픽은 무료다.
 - 브라우저가 저장소에 바로 올리려면 저장소에 CORS(화면 도메인의 PUT 허용)를 설정한다.
 - `dirName`은 프론트엔드가 보내는 `packs`, `feed`만 받는다. `contentType`은 JPEG, PNG, WebP, GIF만 받는다.
+- (어시스턴트 판단) 사진 주소에는 올린 회원의 번호가 들어가고(위 그림의 `7-`), 팩·후기에는 작성자가 올린 사진 주소만 넣을 수 있다. 남의 사진 주소를 내 글에 넣었다가 지워서 남의 사진 파일을 지우는 일을 막는다.
 - 프론트엔드는 올릴 때 보내던 `x-amz-acl: public-read` 헤더를 지운다(11장).
 - 팩·후기를 지우거나 사진을 바꾸면 서버가 예전 사진 파일도 지운다(목 서버와 같다). 팩은 "지워짐" 표시로 행이 남지만 화면에 다시 나오지 않으므로 사진은 지운다.
 - (어시스턴트 판단) 데모 계정도 사진을 올릴 수 있다. 그래야 데모로 사진 기능을 확인할 수 있다. 매일 정리(9.6)에서 지우는 팩·후기의 사진도 함께 지워진다.
@@ -429,7 +434,7 @@ flowchart TD
 ```
 
 - 도메인 문서의 "탈퇴는 비활성 처리"(7.2)를 따르되, 사람을 알아볼 수 있는 칸은 지운다. 같은 이메일이나 같은 카카오 계정으로 다시 가입하면 새 회원이 된다.
-- 탈퇴한 회원의 글에서 작성자 `name`은 "탈퇴한 회원", 프로필 사진은 빈 값이다.
+- 탈퇴한 회원의 글에서 작성자 `name`은 "탈퇴한 회원", 프로필 사진은 빈 값이다. 탈퇴와 관리자의 비활성화를 가리려고 회원 행에 탈퇴한 때(`withdrawn_at`)를 적는다. 관리자가 비활성화한 회원의 글은 닉네임 그대로 보이고, 탈퇴한 회원은 관리자 화면에서 되살릴 수 없다.
 - 카카오 연결 끊기는 카카오가 탈퇴 때 하도록 안내하는 절차다. 관리자 키(`KAKAO_ADMIN_KEY`)로 카카오 회원번호를 지정해 부른다.
 
 ## 10. 배포
@@ -444,7 +449,7 @@ flowchart TD
 
 - DB 구조는 Flyway로 관리한다. `V1`이 7장의 표를 만들고 `V2`가 처음 데이터를 넣는다. JPA는 `ddl-auto: validate`로 표가 코드와 맞는지만 확인한다.
 - (어시스턴트 판단) 포크의 `develop`에 합쳐지면 Railway가 배포한다. GitHub Actions의 테스트가 통과해야 배포한다(Railway의 "CI를 기다림" 설정).
-- 설정값 이름: `SPRING_PROFILES_ACTIVE`, DB 접속 정보, `JWT_SECRET`, `KAKAO_CLIENT_ID`, `KAKAO_CLIENT_SECRET`, `KAKAO_ADMIN_KEY`, `KAKAO_REDIRECT_URI`, `FRONTEND_URL`, 저장소 접속 정보, `ADMIN_PASSWORD`. 값은 사용자가 Railway 화면에서 넣는다. 저장소에 값을 올리지 않는다.
+- 설정값 이름: `SPRING_PROFILES_ACTIVE`, DB 접속 정보, `JWT_SECRET`, `KAKAO_CLIENT_ID`, `KAKAO_CLIENT_SECRET`, `KAKAO_ADMIN_KEY`, `KAKAO_REDIRECT_URI`, `FRONTEND_URL`, 저장소 접속 정보, `ADMIN_EMAIL`, `ADMIN_PASSWORD`. 값은 사용자가 Railway 화면에서 넣는다. 저장소에 값을 올리지 않는다.
 - (어시스턴트 판단) 서버·DB·저장소는 Railway에서 고를 수 있는 지역 중 한국에서 가장 가까운 곳에 둔다. 고른 지역은 처리방침의 "국외 이전"에 적는다.
 
 ### 10.2 Vercel
@@ -484,7 +489,7 @@ flowchart LR
 | 곳                         | 변경                                                                                     |
 | -------------------------- | ---------------------------------------------------------------------------------------- |
 | 로그인 화면                 | Google·네이버 버튼을 지운다. "데모 계정으로 시작"을 실제 모드에서도 보이고 `POST /api/auth/demo`를 부른다. 카카오 버튼은 `state`에 돌아갈 경로를 담는다 |
-| 회원가입                    | 이메일, 비밀번호, 비밀번호 확인, 닉네임 한 화면으로 줄인다. 생년월일·성별·전화번호를 지운다 |
+| 회원가입                    | 이메일, 비밀번호, 비밀번호 확인, 닉네임 한 화면으로 줄인다. 생년월일·성별·전화번호를 지운다. (어시스턴트 판단) 닉네임은 한글·영문·숫자 2~20자다 |
 | 사진 올리기                 | `x-amz-acl` 헤더를 지운다                                                                 |
 | 목 서버                     | `POST /api/auth/demo`, `DELETE /api/auth/me`를 흉내 낸다. 목 모드의 데모 버튼도 같은 API를 부른다 |
 | 마이페이지                  | 맨 아래 "회원 탈퇴". 확인 창에서 탈퇴하면 무엇이 지워지고 무엇이 남는지(9.7)를 보이고 한 번 더 누르게 한다. 데모 계정에는 보이지 않는다 |
@@ -541,6 +546,8 @@ flowchart LR
 12. 미리보기에서 확인할 때 만든 확인용 계정과 글은 운영 전환 직전에, 사용자 확인을 받고 지운다(10.4).
 13. 탈퇴하면 사람을 알아볼 수 있는 칸을 지우고 카카오 연결을 끊는다. 데모·운영 계정은 탈퇴할 수 없다(9.7).
 14. 서버 지역은 Railway에서 한국과 가장 가까운 곳이다. 가입 화면에 동의 체크박스는 두지 않는다(10.1, 11.1).
+15. 가입할 때 닉네임은 한글·영문·숫자 2~20자다(11장). 카카오에서 온 닉네임은 이 규칙을 적용하지 않고 그대로 쓴다.
+16. 팩·후기에는 작성자가 올린 사진 주소만 넣을 수 있다(9.4). 운영 계정의 로그인 이메일은 저장소가 아니라 배포 설정으로 받는다(7.4).
 
 ## 15. 사용자가 정할 것
 
