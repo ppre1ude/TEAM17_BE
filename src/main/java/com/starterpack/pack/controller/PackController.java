@@ -9,12 +9,9 @@ import com.starterpack.pack.dto.PackCommentUpdateRequestDto;
 import com.starterpack.pack.dto.PackCreateRequestDto;
 import com.starterpack.pack.dto.PackDetailResponseDto;
 import com.starterpack.pack.dto.PackLikeResponseDto;
-import com.starterpack.pack.dto.PackLikerResponseDto;
-import com.starterpack.pack.dto.PackRecommendDto;
 import com.starterpack.pack.dto.PackUpdateRequestDto;
 import com.starterpack.pack.entity.Pack;
 import com.starterpack.pack.service.PackCommentService;
-import com.starterpack.pack.service.PackRecommendService;
 import com.starterpack.pack.service.PackService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.security.SecurityRequirement;
@@ -43,7 +40,6 @@ public class PackController {
 
     private final PackService packService;
     private final PackCommentService packCommentService;
-    private final PackRecommendService packRecommendService;
 
     @GetMapping("/packs")
     @Operation(summary = "스타터팩 목록 조회", description = "모든 스타터팩 목록을 조회합니다.")
@@ -125,19 +121,6 @@ public class PackController {
         return ResponseEntity.ok(responseDto);
     }
 
-    @GetMapping("/packs/{id}/likes")
-    @Operation(summary = "팩 좋아요 목록 조회", description = "팩에 좋아요를 누른 사용자 목록을 페이지로 반환합니다.")
-    public ResponseEntity<Page<PackLikerResponseDto>> getPackLikers(
-            @PathVariable
-            Long id,
-            @PageableDefault(size = 20, sort = "createdAt", direction = Sort.Direction.DESC)
-            Pageable pageable
-    ){
-        Page<Member> likers = packService.getPackLikers(id, pageable);
-        Page<PackLikerResponseDto> responseDto = likers.map(PackLikerResponseDto::from);
-
-        return ResponseEntity.ok(responseDto);
-    }
     @PostMapping("/{packId}/comments")
     @Operation(
             summary = "댓글 작성",
@@ -201,15 +184,5 @@ public class PackController {
     ) {
         PackBookmarkResponseDto responseDto = packService.togglePackBookmark(id, member);
         return ResponseEntity.ok(responseDto);
-    }
-
-    @GetMapping("/packs/recommendations")
-    @Operation(
-            summary = "오늘의 추천 스타터팩 Top 3 조회",
-            description = "추천 알고리즘으로 계산된 오늘의 스타터팩 3개를 반환 + 하루에 한 번 자동 갱신됩니다."
-    )
-    @SecurityRequirement(name = "cookieAuth")
-    public ResponseEntity<List<PackRecommendDto>> getTodayRecommendations() {
-        return ResponseEntity.ok(packRecommendService.getTodayTop3());
     }
 }

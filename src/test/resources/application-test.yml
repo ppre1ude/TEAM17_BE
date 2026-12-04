@@ -1,0 +1,39 @@
+# 테스트용 값. 비밀 값은 없고, JWT 키는 테스트를 돌릴 때마다 새로 만든다.
+spring:
+  datasource:
+    url: jdbc:h2:mem:testdb;MODE=MySQL;DB_CLOSE_DELAY=-1;DATABASE_TO_UPPER=false
+    driver-class-name: org.h2.Driver
+    username: sa
+    password:
+  jpa:
+    hibernate:
+      ddl-auto: create-drop
+  sql:
+    init:
+      mode: never
+  security:
+    oauth2:
+      client:
+        registration:
+          kakao:
+            client-id: test-kakao-client-id
+            redirect-uri: http://localhost:8080/api/auth/kakao/callback
+        provider:
+          kakao:
+            token-uri: http://localhost:0/oauth/token
+            user-info-uri: http://localhost:0/v2/user/me
+
+jwt:
+  secret-key: ${random.value}${random.value}
+  access-expiration-ms: 1800000
+  refresh-expiration-ms: 1209600000
+
+cloud:
+  aws:
+    credentials:
+      access-key: test-access-key
+      secret-key: test-secret-key
+    s3:
+      bucket: test-bucket
+    region:
+      static: ap-northeast-2

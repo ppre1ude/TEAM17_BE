@@ -1,7 +1,6 @@
 package com.starterpack.category.entity;
 
 import com.starterpack.pack.entity.Pack;
-import com.starterpack.product.entity.Product;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.FetchType;
@@ -30,10 +29,6 @@ public class Category {
 
     @Column(length = 500)
     private String src;
-
-    // 양방향이 필요 없으면 이 컬렉션들은 삭제해도 됨
-    @OneToMany(mappedBy = "category", fetch = FetchType.LAZY)
-    private List<Product> products = new ArrayList<>();
 
     @OneToMany(mappedBy = "category", fetch = FetchType.LAZY)
     private List<Pack> packs = new ArrayList<>();

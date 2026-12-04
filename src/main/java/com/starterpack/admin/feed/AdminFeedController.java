@@ -41,7 +41,7 @@ public class AdminFeedController {
             @RequestParam(required = false, defaultValue = "id,desc") String sort,
             Model model) {
 
-        Page<Feed> feedPage = feedService.searchFeeds(keyword, categoryId, pageable);
+        Page<Feed> feedPage = feedService.getFeedsForAdmin(pageable);
 
         List<Category> categories = categoryService.findAllCategories();
 
