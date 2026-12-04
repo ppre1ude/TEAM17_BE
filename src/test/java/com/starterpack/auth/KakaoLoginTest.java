@@ -169,13 +169,4 @@ class KakaoLoginTest extends IntegrationTest {
 
         assertThat(response.getHeaders("Set-Cookie")).isEmpty();
     }
-
-    @Test
-    void 탈퇴한_회원의_닉네임_모양은_임의_닉네임으로_바꾼다() throws Exception {
-        kakaoKnows("c9", 1009, "withdrawn-7");
-
-        callback("code=c9").andExpect(status().isFound());
-
-        assertThat(kakaoMember(1009).getNickname()).doesNotStartWith("withdrawn-");
-    }
 }

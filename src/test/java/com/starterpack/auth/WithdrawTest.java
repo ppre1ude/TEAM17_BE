@@ -23,6 +23,8 @@ import com.starterpack.member.entity.Member;
 import com.starterpack.member.entity.Member.Provider;
 import com.starterpack.member.repository.MemberRepository;
 import com.starterpack.support.IntegrationTest;
+import jakarta.persistence.EntityManager;
+import jakarta.persistence.PersistenceContext;
 import jakarta.servlet.http.Cookie;
 import java.util.Map;
 import org.junit.jupiter.api.Test;
@@ -36,6 +38,7 @@ class WithdrawTest extends IntegrationTest {
     @Autowired ObjectMapper json;
     @Autowired MemberRepository memberRepository;
     @Autowired JwtTokenUtil jwtTokenUtil;
+    @PersistenceContext EntityManager em;
 
     private ResultActions withdraw(Member member) throws Exception {
         return mvc.perform(delete("/api/auth/me")
@@ -54,7 +57,10 @@ class WithdrawTest extends IntegrationTest {
         return memberRepository.save(member);
     }
 
+    /** 실제 요청처럼 DB 에 쓰고(유일 제약도 이때 걸린다) DB 에서 다시 읽는다. */
     private Member reloaded(Member member) {
+        em.flush();
+        em.clear();
         return memberRepository.findById(member.getUserId()).orElseThrow();
     }
 
@@ -71,9 +77,20 @@ class WithdrawTest extends IntegrationTest {
         assertThat(after.getPassword()).isNull();
         assertThat(after.getProviderId()).isNull();
         assertThat(after.getProfileImageUrl()).isNull();
-        assertThat(after.getNickname()).isEqualTo("withdrawn-" + member.getUserId());
+        assertThat(after.getNickname()).startsWith("withdrawn-").doesNotContain("떠나는회원");
         assertThat(after.getIsActive()).isFalse();
         assertThat(after.getWithdrawnAt()).isNotNull();
+    }
+
+    @Test
+    void 누가_탈퇴_닉네임_모양을_먼저_차지해도_탈퇴된다() throws Exception {
+        Member member = fx.member("떠나는회원");
+        // 닉네임 유일 제약은 대소문자를 가리지 않는다.
+        fx.member("Withdrawn-" + member.getUserId());
+
+        withdraw(member).andExpect(status().isNoContent());
+
+        assertThat(reloaded(member).getIsActive()).isFalse();
     }
 
     @Test

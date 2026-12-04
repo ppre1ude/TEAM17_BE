@@ -9,6 +9,7 @@ import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
 import jakarta.persistence.Table;
 import java.time.LocalDateTime;
+import java.util.UUID;
 import lombok.Getter;
 import lombok.Setter;
 import org.hibernate.annotations.CreationTimestamp;
@@ -22,9 +23,6 @@ import org.hibernate.type.SqlTypes;
 @Setter
 @Table(name = "member")
 public class Member {
-
-    /** 탈퇴한 회원의 닉네임 칸은 이 뒤에 회원 번호를 붙인 값이다. 가입 닉네임 규칙(한글·영문·숫자)으로는 만들 수 없다. */
-    public static final String WITHDRAWN_NICKNAME_PREFIX = "withdrawn-";
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
@@ -99,7 +97,8 @@ public class Member {
         this.password = null;
         this.providerId = null;
         this.profileImageUrl = null;
-        this.nickname = WITHDRAWN_NICKNAME_PREFIX + userId;
+        // 미리 알 수 있는 값이면 누가 그 닉네임을 먼저 차지해 탈퇴를 막을 수 있다(유일 제약). 46자.
+        this.nickname = "withdrawn-" + UUID.randomUUID();
     }
 
     public boolean isWithdrawn() {
