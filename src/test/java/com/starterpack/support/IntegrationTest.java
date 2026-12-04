@@ -16,6 +16,16 @@ import org.springframework.transaction.annotation.Transactional;
 @Import({TestcontainersConfig.class, Fixtures.class})
 public abstract class IntegrationTest {
 
+    static {
+        // 운영에서는 main 클래스가 가장 먼저 초기화되어 시간대를 한국 시간으로 정한다.
+        // 테스트도 컨텍스트(Hibernate 의 시계, DB 연결)가 뜨기 전에 그렇게 한다.
+        try {
+            Class.forName("com.starterpack.StarterPackApplication");
+        } catch (ClassNotFoundException e) {
+            throw new IllegalStateException(e);
+        }
+    }
+
     @Autowired
     protected MockMvc mvc;
 
