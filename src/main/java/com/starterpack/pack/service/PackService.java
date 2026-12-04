@@ -23,17 +23,11 @@ import com.starterpack.pack.repository.PackLikeRepository;
 import com.starterpack.pack.entity.PackBookmark;
 import com.starterpack.pack.repository.PackBookmarkRepository;
 import com.starterpack.pack.repository.PackRepository;
-import com.starterpack.product.entity.Product;
-import com.starterpack.product.repository.ProductRepository;
 import jakarta.persistence.EntityManager;
-import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
-import java.util.stream.Collectors;
 
 import lombok.RequiredArgsConstructor;
-import org.springframework.data.domain.Page;
-import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -43,7 +37,6 @@ public class PackService {
 
     private final PackRepository packRepository;
     private final CategoryRepository categoryRepository;
-    private final ProductRepository productRepository;
     private final PackLikeRepository packLikeRepository;
     private final PackBookmarkRepository packBookmarkRepository;
     private final EntityManager entityManager;
@@ -74,15 +67,6 @@ public class PackService {
     }
 
     @Transactional(readOnly = true)
-    public List<Pack> getPacksByCategoryForAdmin(Long categoryId) {
-        List<Pack> packs = packRepository.findAllByCategoryIdWithItems(categoryId);
-        packs.forEach(pack ->
-                pack.getPackHashtags().forEach(ph -> ph.getHashtag().getName())
-        );
-        return packs;
-    }
-
-    @Transactional(readOnly = true)
     public PackDetailResponseDto getPackDetail(Long id, Member member) {
         Pack pack = packRepository.findWithItemsById(id)
                 .orElseThrow(() -> new BusinessException(ErrorCode.PACK_NOT_FOUND));
@@ -97,14 +81,6 @@ public class PackService {
                     pack,
                     InteractionStatusResponseDto.of(isLiked, isBookmarked));
         }
-    }
-
-    @Transactional(readOnly = true)
-    public Pack getPackDetailForAdmin(Long id) {
-        Pack pack = packRepository.findWithItemsById(id)
-                .orElseThrow(() -> new BusinessException(ErrorCode.PACK_NOT_FOUND));
-        pack.getPackHashtags().forEach(ph -> ph.getHashtag().getName());
-        return pack;
     }
 
     @Transactional
@@ -180,13 +156,6 @@ public class PackService {
                 .orElseThrow(() -> new BusinessException(ErrorCode.PACK_NOT_FOUND));
     }
 
-    // 요청 데이터 검증
-    private void validateUpdateRequest(PackUpdateRequestDto req) {
-        if (req.name() != null && req.name().isBlank()) {
-            throw new IllegalArgumentException("Pack name must not be blank");
-        }
-    }
-
     // 카테고리 조회 메서드
     private Category findCategoryById(Long categoryId) {
         return categoryRepository.findById(categoryId)
@@ -204,24 +173,6 @@ public class PackService {
         hashtagService.decrementUsageCount(hashtags);
 
         packRepository.delete(pack);
-    }
-
-    private Set<Product> loadProducts(List<Long> productIds) {
-        List<Product> found = productRepository.findAllById(productIds);
-        if (found.size() != productIds.size()) {
-            Set<Long> foundIds = found.stream()
-                    .map(Product::getId)
-                    .collect(Collectors.toSet());
-
-            List<Long> missingIds = productIds.stream()
-                    .filter(id -> !foundIds.contains(id))
-                    .toList();
-
-            String detailMessage = String.format("다음 ID에 해당하는 상품을 찾을 수 없습니다: %s", missingIds);
-
-            throw new BusinessException(ErrorCode.PRODUCT_NOT_FOUND, detailMessage);
-        }
-        return new HashSet<>(found);
     }
 
     @Transactional
@@ -256,40 +207,6 @@ public class PackService {
             packRepository.incrementPackBookmarkCount(id);
             return PackBookmarkResponseDto.bookmarked();
         }
-    }
-
-    @Transactional(readOnly = true)
-    public Page<Member> getPackLikers(Long id, Pageable pageable) {
-        Pack pack = findPackById(id);
-        Page<PackLike> packLikes = packLikeRepository.findByPack(pack, pageable);
-
-        return packLikes.map(PackLike::getMember);
-    }
-
-    @Transactional(readOnly = true)
-    public Page<PackDetailResponseDto> getBookmarkedPacksByMember(Member member, Pageable pageable) {
-        Page<PackBookmark> bookmarkPage = packBookmarkRepository.findByMemberOrderByCreatedAtDesc(member, pageable);
-
-        List<Pack> packs = bookmarkPage.getContent().stream()
-                .map(PackBookmark::getPack)
-                .toList();
-
-        if (packs.isEmpty()) {
-            return Page.empty(pageable);
-        }
-
-        List<Long> packIds = packs.stream().map(Pack::getId).toList();
-        Set<Long> likedPackIds = packLikeRepository.findPackIdsByMemberAndPackIds(member, packIds);
-
-        return bookmarkPage.map(bookmark -> {
-            Pack pack = bookmark.getPack();
-
-            boolean isLiked = likedPackIds.contains(pack.getId());
-            return PackDetailResponseDto.forMember(
-                    pack,
-                    InteractionStatusResponseDto.of(isLiked, true) // (isLiked, isBookmarked = true)
-            );
-        });
     }
 
     private void validatePackOwnership(Pack pack, Member member) {

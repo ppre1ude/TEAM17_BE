@@ -1,9 +1,48 @@
+# 모든 환경에 공통인 설정. 값은 환경 변수에서 읽는다(.env.example 참고).
 spring:
-  profiles:
-      active: ${SPRING_PROFILES_ACTIVE:dev}
+  datasource:
+    url: ${DB_URL}
+    username: ${DB_USERNAME}
+    password: ${DB_PASSWORD}
   jpa:
     open-in-view: false
-    properties:
-      hibernate.format_sql: true
+    hibernate:
+      ddl-auto: validate
+
 server:
   port: 8080
+
+jwt:
+  secret-key: ${JWT_SECRET}
+  access-expiration-ms: 1800000
+  refresh-expiration-ms: 1209600000
+
+app:
+  frontend-url: ${FRONTEND_URL}
+  cookie:
+    secure: true
+
+kakao:
+  client-id: ${KAKAO_CLIENT_ID}
+  client-secret: ${KAKAO_CLIENT_SECRET}
+  admin-key: ${KAKAO_ADMIN_KEY}
+  redirect-uri: ${KAKAO_REDIRECT_URI}
+  token-uri: https://kauth.kakao.com/oauth/token
+  user-info-uri: https://kapi.kakao.com/v2/user/me
+
+storage:
+  endpoint: ${STORAGE_ENDPOINT}
+  region: ${STORAGE_REGION}
+  bucket: ${STORAGE_BUCKET}
+  access-key: ${STORAGE_ACCESS_KEY}
+  secret-key: ${STORAGE_SECRET_KEY}
+
+admin:
+  email: ${ADMIN_EMAIL}
+  password: ${ADMIN_PASSWORD}
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health

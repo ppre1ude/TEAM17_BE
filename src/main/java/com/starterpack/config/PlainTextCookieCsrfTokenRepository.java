@@ -4,6 +4,8 @@ import jakarta.servlet.http.Cookie;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import lombok.Setter;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.ResponseCookie;
 import org.springframework.security.web.csrf.CsrfToken;
 import org.springframework.security.web.csrf.CsrfTokenRepository;
 import org.springframework.security.web.csrf.DefaultCsrfToken;
@@ -23,7 +25,7 @@ public class PlainTextCookieCsrfTokenRepository implements CsrfTokenRepository {
     private String parameterName = DEFAULT_PARAMETER_NAME;
     private boolean secure = true;
     private String cookiePath = "/";
-    private String sameSite = "None";
+    private String sameSite = "Lax";
 
     @Override
     public CsrfToken generateToken(HttpServletRequest request) {
@@ -41,18 +43,15 @@ public class PlainTextCookieCsrfTokenRepository implements CsrfTokenRepository {
 
         String tokenValue = token.getToken();
 
-        Cookie cookie = new Cookie(this.cookieName, tokenValue);
-        cookie.setPath(this.cookiePath);
-        cookie.setSecure(this.secure);
-        cookie.setHttpOnly(false);
-        cookie.setMaxAge(-1);
+        // 화면의 스크립트가 읽어 헤더에 실어야 하므로 HttpOnly 가 아니다. Domain 은 주지 않는다.
+        ResponseCookie cookie = ResponseCookie.from(this.cookieName, tokenValue)
+                .path(this.cookiePath)
+                .secure(this.secure)
+                .httpOnly(false)
+                .sameSite(this.sameSite)
+                .build();
 
-        // SameSite 속성 설정
-        if (StringUtils.hasText(this.sameSite)) {
-            cookie.setAttribute("SameSite", this.sameSite);
-        }
-
-        response.addCookie(cookie);
+        response.addHeader(HttpHeaders.SET_COOKIE, cookie.toString());
         response.setHeader(this.headerName, tokenValue);
 
     }

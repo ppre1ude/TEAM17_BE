@@ -1,6 +1,5 @@
 package com.starterpack.pack.dto;
 
-import com.starterpack.feed.dto.FeedCommentResponseDto.AuthorInfo;
 import com.starterpack.member.entity.Member;
 import com.starterpack.pack.entity.PackComment;
 import java.time.LocalDateTime;
@@ -33,4 +32,6 @@ public record PackCommentResponseDto(
                 isMine
         );
     }
+
+    public record AuthorInfo(Long id, String name, String profileImageUrl) {}
 }

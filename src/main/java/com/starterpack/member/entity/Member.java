@@ -5,7 +5,9 @@ import java.time.LocalDate;
 import lombok.Getter;
 import lombok.Setter;
 import org.hibernate.annotations.CreationTimestamp;
+import org.hibernate.annotations.JdbcTypeCode;
 import org.hibernate.annotations.UpdateTimestamp;
+import org.hibernate.type.SqlTypes;
 
 import java.time.LocalDateTime;
 
@@ -33,6 +35,7 @@ public class Member {
     private String nickname;
 
     @Enumerated(EnumType.STRING)
+    @JdbcTypeCode(SqlTypes.VARCHAR)
     @Column(length = 20)
     private Provider provider;
 
@@ -43,6 +46,7 @@ public class Member {
     private String profileImageUrl;
 
     @Enumerated(EnumType.STRING)
+    @JdbcTypeCode(SqlTypes.VARCHAR)
     @Column(nullable = false, length = 20)
     private Role role;
 
@@ -50,7 +54,8 @@ public class Member {
     private LocalDate birthDate;
 
     @Enumerated(EnumType.STRING)
-    @Column(name = "gender")
+    @JdbcTypeCode(SqlTypes.VARCHAR)
+    @Column(name = "gender", length = 20)
     private Gender gender;
 
     @Column(name = "phone_number", length = 20)

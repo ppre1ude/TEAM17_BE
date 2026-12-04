@@ -6,7 +6,7 @@ import java.util.List;
 @JsonInclude(JsonInclude.Include.NON_NULL)
 public record ErrorResponse(
         String errorCode,
-        String errorMessage,
+        String message,
         List<FieldErrorDetail> errors
 ) {
     public static ErrorResponse of(ErrorCode errorCode) {

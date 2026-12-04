@@ -23,13 +23,13 @@ public class KakaoApiClient {
     private static final int CONNECTION_TIMEOUT_MS = 5000;  // 5초
     private static final int READ_TIMEOUT_MS = 10000;
 
-    @Value("${spring.security.oauth2.client.registration.kakao.client-id}")
+    @Value("${kakao.client-id}")
     private String clientId;
-    @Value("${spring.security.oauth2.client.registration.kakao.redirect-uri}")
+    @Value("${kakao.redirect-uri}")
     private String redirectUri;
-    @Value("${spring.security.oauth2.client.provider.kakao.token-uri}")
+    @Value("${kakao.token-uri}")
     private String tokenUri;
-    @Value("${spring.security.oauth2.client.provider.kakao.user-info-uri}")
+    @Value("${kakao.user-info-uri}")
     private String userInfoUri;
 
     private final RestClient restClient;

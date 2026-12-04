@@ -4,23 +4,20 @@ import com.starterpack.category.entity.Category;
 import com.starterpack.category.repository.CategoryRepository;
 import com.starterpack.exception.BusinessException;
 import com.starterpack.exception.ErrorCode;
-import com.starterpack.feed.dto.FeedBookmarkResponseDto;
 import com.starterpack.feed.dto.FeedCreateRequestDto;
 import com.starterpack.feed.dto.FeedLikeResponseDto;
 import com.starterpack.feed.dto.FeedResponseDto;
 import com.starterpack.feed.dto.InteractionStatusResponseDto;
 import com.starterpack.feed.dto.FeedUpdateRequestDto;
 import com.starterpack.feed.entity.Feed;
-import com.starterpack.feed.entity.FeedBookmark;
 import com.starterpack.feed.entity.FeedLike;
-import com.starterpack.feed.repository.FeedBookmarkRepository;
 import com.starterpack.feed.repository.FeedLikeRepository;
 import com.starterpack.feed.repository.FeedRepository;
-import com.starterpack.feed.specification.FeedSpecification;
 import com.starterpack.hashtag.dto.HashtagUpdateResult;
 import com.starterpack.hashtag.entity.Hashtag;
 import com.starterpack.hashtag.service.HashtagService;
 import com.starterpack.member.entity.Member;
+import com.starterpack.member.entity.Role;
 import jakarta.persistence.EntityManager;
 import java.util.Collections;
 import java.util.List;
@@ -30,7 +27,6 @@ import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
-import org.springframework.data.jpa.domain.Specification;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -41,7 +37,6 @@ public class FeedService {
     private final CategoryRepository categoryRepository;
     private final FeedLikeRepository feedLikeRepository;
     private final EntityManager entityManager;
-    private final FeedBookmarkRepository feedBookmarkRepository;
     private final HashtagService hashtagService;
 
     @Transactional
@@ -71,20 +66,9 @@ public class FeedService {
             Long feedId
     ) {
         Feed feed = getFeedByIdWithDetails(feedId);
+        boolean isLiked = feedLikeRepository.existsByFeedAndMember(feed, member);
 
-        if (member == null) {
-            return FeedResponseDto.forAnonymous(feed);
-        } else {
-            boolean isLiked = feedLikeRepository.existsByFeedAndMember(feed, member);
-            boolean isBookmarked = feedBookmarkRepository.existsByFeedAndMember(feed, member);
-
-            return FeedResponseDto.forMember(feed, InteractionStatusResponseDto.of(isLiked, isBookmarked));
-        }
-    }
-
-    @Transactional(readOnly = true)
-    public Feed getFeedByAdmin(Long feedId) {
-        return getFeedByIdWithDetails(feedId);
+        return FeedResponseDto.forMember(feed, InteractionStatusResponseDto.of(isLiked, false));
     }
 
     @Transactional(readOnly = true)
@@ -131,7 +115,10 @@ public class FeedService {
     public void deleteFeed(Long feedId, Member member) {
         Feed feed = getFeedByIdWithDetails(feedId);
 
-        feed.validateOwner(member);
+        // 관리자는 남의 후기도 내릴 수 있다. 고치는 것은 작성자만 한다.
+        if (member.getRole() != Role.ADMIN) {
+            feed.validateOwner(member);
+        }
 
         List<Hashtag> hashtags = feed.getHashtags();
         hashtagService.decrementUsageCount(hashtags);
@@ -158,14 +145,6 @@ public class FeedService {
         }
     }
 
-    @Transactional(readOnly = true)
-    public Page<Member> getFeedLikers(Long feedId, Pageable pageable) {
-        Feed feed = getFeedById(feedId);
-        Page<FeedLike> feedLikes = feedLikeRepository.findByFeed(feed, pageable);
-
-        return feedLikes.map(FeedLike::getMember);
-    }
-
     private Category getCategory(Long categoryId) {
         return categoryRepository
                 .findById(categoryId)
@@ -173,33 +152,8 @@ public class FeedService {
     }
 
     @Transactional(readOnly = true)
-    public Page<Feed> searchFeeds(String keyword, Long categoryId, Pageable pageable) {
-        Specification<Feed> spec = FeedSpecification.hasKeyword(keyword)
-                .and(FeedSpecification.hasCategory(categoryId));
-
-        return feedRepository.findAll(spec, pageable);
-    }
-
-    @Transactional
-    public void updateFeedByAdmin(Long feedId, FeedUpdateRequestDto request) {
-        Feed feed = getFeedByIdWithDetails(feedId);
-
-        Category category = getCategory(request.categoryId());
-
-        feed.update(request.description(), request.imageUrl(), category);
-
-        // 해시태그 처리 로직 추가
-        List<Hashtag> hashtags = hashtagService.resolveHashtags(request.hashtagNames());
-        HashtagUpdateResult result = feed.updateHashtag(hashtags);
-
-        hashtagService.incrementUsageCount(result.added());
-        hashtagService.decrementUsageCount(result.removed());
-    }
-
-    @Transactional
-    public void deleteFeedByAdmin(Long feedId) {
-        Feed feed = getFeedById(feedId);
-        feedRepository.delete(feed);
+    public Page<Feed> getFeedsForAdmin(Pageable pageable) {
+        return feedRepository.findAll(pageable);
     }
 
     private Feed getFeedByIdWithDetails(Long feedId) {
@@ -212,22 +166,6 @@ public class FeedService {
                 .orElseThrow(() -> new BusinessException(ErrorCode.FEED_NOT_FOUND));
     }
 
-    @Transactional
-    public FeedBookmarkResponseDto toggleFeedBookmark(Long feedId, Member member) {
-        Feed feed = getFeedById(feedId);
-
-        int deletedRows = feedBookmarkRepository.deleteByFeedAndMember(feed, member);
-
-        if (deletedRows > 0) {
-            feedRepository.decrementBookmarkCount(feedId);
-            return FeedBookmarkResponseDto.unbookmarked();
-        } else {
-            feedBookmarkRepository.save(new FeedBookmark(feed, member));
-            feedRepository.incrementBookmarkCount(feedId);
-            return FeedBookmarkResponseDto.bookmarked();
-        }
-    }
-
     private Map<Long, InteractionStatusResponseDto> getFeedInteractionStatusMap(Member member, List<Feed> feeds) {
         if (feeds.isEmpty()) {
             return Collections.emptyMap();
@@ -236,34 +174,15 @@ public class FeedService {
         List<Long> feedIds = feeds.stream().map(Feed::getId).toList();
 
         Set<Long> likedFeedIds = feedLikeRepository.findFeedIdsByMemberAndFeedIds(member, feedIds);
-        Set<Long> bookmarkedFeedIds = feedBookmarkRepository.findFeedIdsByMemberAndFeedIds(member, feedIds);
 
         return feeds.stream()
                 .collect(Collectors.toMap(
                         Feed::getId,
                         feed -> InteractionStatusResponseDto.of(
                                 likedFeedIds.contains(feed.getId()),
-                                bookmarkedFeedIds.contains(feed.getId())
+                                false
                         )
                 ));
     }
 
-    // 사용자가 북마크한 피드 목록 조회
-    @Transactional(readOnly = true)
-    public Page<FeedResponseDto> getBookmarkedFeedsByMember(Member member, Pageable pageable) {
-        Page<FeedBookmark> bookmarkPage = feedBookmarkRepository.findByMemberOrderByCreatedAtDesc(member, pageable);
-        
-        List<Feed> feeds = bookmarkPage.getContent().stream()
-                .map(FeedBookmark::getFeed)
-                .toList();
-        
-        List<Long> feedIds = feeds.stream().map(Feed::getId).toList();
-        Set<Long> likedFeedIds = feedLikeRepository.findFeedIdsByMemberAndFeedIds(member, feedIds);
-        
-        return bookmarkPage.map(bookmark -> {
-            Feed feed = bookmark.getFeed();
-            boolean isLiked = likedFeedIds.contains(feed.getId());
-            return FeedResponseDto.forMember(feed, InteractionStatusResponseDto.of(isLiked, true));
-        });
-    }
 }

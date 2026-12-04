@@ -41,13 +41,13 @@ public class Pack {
     @Column(name = "price")
     private Integer price;
 
-    @Column(name = "pack_like_count", nullable = false)
+    @Column(name = "like_count", nullable = false)
     private Integer packLikeCount = 0;
 
-    @Column(name = "pack_bookmark_count", nullable = false)
+    @Column(name = "bookmark_count", nullable = false)
     private Integer packBookmarkCount = 0;
 
-    @Column(name = "pack_comment_count", nullable = false)
+    @Column(name = "comment_count", nullable = false)
     private Integer packCommentCount = 0;
 
     @Column(name = "main_image_url", length = 1000)

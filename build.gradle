@@ -14,6 +14,9 @@ java {
 	}
 }
 
+// Spring Boot 3.5.4가 고르는 Testcontainers 1.21.3은 Docker 29와 말이 통하지 않는다.
+ext['testcontainers.version'] = '1.21.4'
+
 repositories {
 	mavenCentral()
 }
@@ -28,11 +31,14 @@ dependencies {
 	implementation 'org.springframework.boot:spring-boot-starter-jdbc'
 	runtimeOnly 'io.jsonwebtoken:jjwt-impl:0.11.5'
 	runtimeOnly 'io.jsonwebtoken:jjwt-jackson:0.11.5'
-	testRuntimeOnly 'com.h2database:h2'
 	runtimeOnly  'com.mysql:mysql-connector-j'
-	developmentOnly 'com.h2database:h2'
-	runtimeOnly 'com.h2database:h2'
+	implementation 'org.flywaydb:flyway-core'
+	implementation 'org.flywaydb:flyway-mysql'
 	testImplementation 'org.springframework.boot:spring-boot-starter-test'
+	testImplementation 'org.springframework.security:spring-security-test'
+	testImplementation 'org.springframework.boot:spring-boot-testcontainers'
+	testImplementation 'org.testcontainers:junit-jupiter'
+	testImplementation 'org.testcontainers:mysql'
 	testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
 	compileOnly 'org.projectlombok:lombok'
 	annotationProcessor 'org.projectlombok:lombok'
@@ -44,4 +50,6 @@ dependencies {
 
 tasks.named('test') {
 	useJUnitPlatform()
+	// CI 서버처럼 UTC에서 돌려서, 한국 시간이 애플리케이션 설정에서 오는지 본다.
+	jvmArgs '-Duser.timezone=UTC'
 }
