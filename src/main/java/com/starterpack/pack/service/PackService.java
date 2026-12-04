@@ -67,15 +67,6 @@ public class PackService {
     }
 
     @Transactional(readOnly = true)
-    public List<Pack> getPacksByCategoryForAdmin(Long categoryId) {
-        List<Pack> packs = packRepository.findAllByCategoryIdWithItems(categoryId);
-        packs.forEach(pack ->
-                pack.getPackHashtags().forEach(ph -> ph.getHashtag().getName())
-        );
-        return packs;
-    }
-
-    @Transactional(readOnly = true)
     public PackDetailResponseDto getPackDetail(Long id, Member member) {
         Pack pack = packRepository.findWithItemsById(id)
                 .orElseThrow(() -> new BusinessException(ErrorCode.PACK_NOT_FOUND));
@@ -90,14 +81,6 @@ public class PackService {
                     pack,
                     InteractionStatusResponseDto.of(isLiked, isBookmarked));
         }
-    }
-
-    @Transactional(readOnly = true)
-    public Pack getPackDetailForAdmin(Long id) {
-        Pack pack = packRepository.findWithItemsById(id)
-                .orElseThrow(() -> new BusinessException(ErrorCode.PACK_NOT_FOUND));
-        pack.getPackHashtags().forEach(ph -> ph.getHashtag().getName());
-        return pack;
     }
 
     @Transactional

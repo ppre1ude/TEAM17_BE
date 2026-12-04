@@ -74,22 +74,22 @@
     <a class="btn"
        th:classappend="${#strings.contains(t, 'admin/packs')} ? ' active' : ''"
        th:href="@{/admin/packs}">
-      <span class="dot"></span>스타터팩 관리
+      <span class="dot"></span>팩
     </a>
     <a class="btn"
        th:classappend="${#strings.contains(t, 'admin/members')} ? ' active' : ''"
        th:href="@{/admin/members}">
-      <span class="dot"></span>멤버 관리
+      <span class="dot"></span>회원
     </a>
     <a class="btn"
        th:classappend="${#strings.contains(t, 'admin/categories')} ? ' active' : ''"
        th:href="@{/admin/categories}">
-      <span class="dot"></span>카테고리 관리
+      <span class="dot"></span>취미
     </a>
     <a class="btn"
        th:classappend="${#strings.contains(t, 'admin/feeds')} ? ' active' : ''"
        th:href="@{/admin/feeds}">
-      <span class="dot"></span>Feed 관리
+      <span class="dot"></span>후기
     </a>
 
   </aside>

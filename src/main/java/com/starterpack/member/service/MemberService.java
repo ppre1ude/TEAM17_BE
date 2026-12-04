@@ -63,16 +63,6 @@ public class MemberService {
         return new MemberResponseDto(memberRepository.save(member));
     }
 
-    // 멤버 삭제 (소프트 삭제)
-    @Transactional
-    public void deleteMember(Long userId) {
-        Member member = memberRepository.findById(userId)
-                .orElseThrow(() -> new BusinessException(ErrorCode.MEMBER_NOT_FOUND));
-        
-        member.setIsActive(false);
-        memberRepository.save(member);
-    }
-
     // 멤버 활성화 상태 변경
     @Transactional
     public MemberResponseDto updateMemberActiveStatus(Long userId, Boolean isActive) {

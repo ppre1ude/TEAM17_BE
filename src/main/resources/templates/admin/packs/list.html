@@ -36,80 +36,50 @@
 </head>
 <body>
 <div class="admin-shell">
-  <!-- 사이드바 -->
   <div th:replace="~{admin/fragments/sidebar :: sidebar(${#execInfo.templateName})}"></div>
 
   <main class="admin-content">
     <div class="container">
       <div class="titlebar">
-        <h1 class="title">패키지 목록</h1>
-        <span class="tag">LIST</span>
+        <h1 class="title">팩 목록</h1>
       </div>
 
-      <!-- 성공 메시지 -->
-      <div class="card alert" th:if="${message}">
-        <div th:text="${message}">성공 메시지</div>
+      <div class="card" th:if="${message}">
+        <div th:text="${message}">알림</div>
       </div>
 
       <div class="card">
-        <!-- 상단 버튼 + 카테고리 필터 -->
-        <div class="top-actions">
-          <form class="filter" th:action="@{/admin/packs/filter}" method="get" style="display:flex; gap:8px; align-items:center;">
-            <label for="categoryId" style="font-weight:600;">카테고리:</label>
-            <select id="categoryId" name="categoryId" onchange="handleCategoryChange(this)"
-                    style="padding:8px 12px; border:1px solid var(--border); border-radius:8px;">
-              <option value="" th:selected="${categoryId == null}">전체</option>
-              <option th:each="c : ${categories}"
-                      th:value="${c.id}"
-                      th:text="${c.name}"
-                      th:selected="${categoryId != null and c.id == categoryId}">
-                카테고리명
-              </option>
-            </select>
-            <noscript><button type="submit" class="btn">적용</button></noscript>
-          </form>
-
-          <a th:href="@{/admin/packs/add}" class="btn btn-primary">+ 새 패키지 등록</a>
-        </div>
-
-        <!-- 목록 테이블 -->
         <div class="table-wrap">
           <table>
             <thead>
             <tr>
-              <th style="width:80px;">ID</th>
+              <th style="width:80px;">번호</th>
               <th>이름</th>
-              <th style="width:120px;">작성자</th>
-              <th style="width:100px;">아이템 수</th>
+              <th style="width:140px;">작성자</th>
+              <th style="width:100px;">품목 수</th>
               <th style="width:120px;">가격</th>
               <th style="width:100px;">좋아요</th>
-              <th style="width:100px">북마크</th>
-              <th style="width:180px;">관리</th>
+              <th style="width:100px;">저장</th>
+              <th style="width:120px;">관리</th>
             </tr>
             </thead>
             <tbody>
             <tr th:if="${#lists.isEmpty(packs)}">
-              <td class="empty" colspan="8">표시할 패키지가 없습니다.</td>
+              <td class="empty" colspan="8">팩이 없습니다.</td>
             </tr>
-
             <tr th:each="pack : ${packs}">
               <td th:text="${pack.id}">1</td>
-              <td th:text="${pack.name}" style="font-weight:600;">패키지명</td>
-              <td>
-                <span th:text="${pack.authorNickname}" class="badge">작성자</span>
-              </td>
-              <td style="text-align:center;">
-                <span th:text="${#lists.size(pack.items)}" class="badge">0</span>
-              </td>
+              <td th:text="${pack.name}" style="font-weight:600;">팩 이름</td>
+              <td th:text="${pack.authorNickname}">작성자</td>
+              <td th:text="${#lists.size(pack.items)}" style="text-align:center;">0</td>
               <td th:text="${pack.price != null ? #numbers.formatInteger(pack.price, 0, 'COMMA') + '원' : '-'}" style="text-align:right; font-variant-numeric:tabular-nums;">0원</td>
               <td th:text="${pack.likeCount}" style="text-align:center;">0</td>
               <td th:text="${pack.bookmarkCount}" style="text-align:center;">0</td>
               <td class="actions">
-                <a th:href="@{/admin/packs/{id}/edit(id=${pack.id})}" class="btn">수정</a>
                 <form th:action="@{/admin/packs/{id}/delete(id=${pack.id})}" method="post"
-                      onsubmit="return confirm('정말로 삭제하시겠습니까?');" style="display:inline;">
+                      onsubmit="return confirm('이 팩을 내릴까요?');" style="display:inline;">
                   <input type="hidden" th:if="${_csrf != null}" th:name="${_csrf.parameterName}" th:value="${_csrf.token}"/>
-                  <button type="submit" class="btn" style="color:#dc2626;">삭제</button>
+                  <button type="submit" class="btn" style="color:#dc2626;">내리기</button>
                 </form>
               </td>
             </tr>
@@ -120,16 +90,5 @@
     </div>
   </main>
 </div>
-
-<script th:inline="javascript">
-  function handleCategoryChange(selectElement) {
-    const selectedValue = selectElement.value;
-    if (selectedValue === "") {
-      window.location.href = /*[[@{/admin/packs}]]*/ '/admin/packs';
-    } else {
-      selectElement.form.submit();
-    }
-  }
-</script>
 </body>
 </html>

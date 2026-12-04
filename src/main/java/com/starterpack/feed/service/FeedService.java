@@ -17,6 +17,7 @@ import com.starterpack.hashtag.dto.HashtagUpdateResult;
 import com.starterpack.hashtag.entity.Hashtag;
 import com.starterpack.hashtag.service.HashtagService;
 import com.starterpack.member.entity.Member;
+import com.starterpack.member.entity.Role;
 import jakarta.persistence.EntityManager;
 import java.util.Collections;
 import java.util.List;
@@ -71,11 +72,6 @@ public class FeedService {
     }
 
     @Transactional(readOnly = true)
-    public Feed getFeedByAdmin(Long feedId) {
-        return getFeedByIdWithDetails(feedId);
-    }
-
-    @Transactional(readOnly = true)
     public Page<FeedResponseDto> getAllFeeds(Member member, Pageable pageable) {
         Page<Feed> feedPage = feedRepository.findAll(pageable);
 
@@ -119,7 +115,10 @@ public class FeedService {
     public void deleteFeed(Long feedId, Member member) {
         Feed feed = getFeedByIdWithDetails(feedId);
 
-        feed.validateOwner(member);
+        // 관리자는 남의 후기도 내릴 수 있다. 고치는 것은 작성자만 한다.
+        if (member.getRole() != Role.ADMIN) {
+            feed.validateOwner(member);
+        }
 
         List<Hashtag> hashtags = feed.getHashtags();
         hashtagService.decrementUsageCount(hashtags);
@@ -155,28 +154,6 @@ public class FeedService {
     @Transactional(readOnly = true)
     public Page<Feed> getFeedsForAdmin(Pageable pageable) {
         return feedRepository.findAll(pageable);
-    }
-
-    @Transactional
-    public void updateFeedByAdmin(Long feedId, FeedUpdateRequestDto request) {
-        Feed feed = getFeedByIdWithDetails(feedId);
-
-        Category category = getCategory(request.categoryId());
-
-        feed.update(request.description(), request.imageUrl(), category);
-
-        // 해시태그 처리 로직 추가
-        List<Hashtag> hashtags = hashtagService.resolveHashtags(request.hashtagNames());
-        HashtagUpdateResult result = feed.updateHashtag(hashtags);
-
-        hashtagService.incrementUsageCount(result.added());
-        hashtagService.decrementUsageCount(result.removed());
-    }
-
-    @Transactional
-    public void deleteFeedByAdmin(Long feedId) {
-        Feed feed = getFeedById(feedId);
-        feedRepository.delete(feed);
     }
 
     private Feed getFeedByIdWithDetails(Long feedId) {
