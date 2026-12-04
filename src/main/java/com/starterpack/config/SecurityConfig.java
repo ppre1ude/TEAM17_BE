@@ -5,9 +5,9 @@ import com.starterpack.auth.exception.CustomAuthenticationEntryPoint;
 import com.starterpack.auth.jwt.JwtTokenFilter;
 import com.starterpack.auth.jwt.JwtTokenResolver;
 import com.starterpack.auth.jwt.JwtTokenUtil;
-import java.util.Arrays;
-import java.util.stream.Stream;
+import java.util.List;
 import lombok.RequiredArgsConstructor;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.autoconfigure.security.servlet.PathRequest;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -38,22 +38,24 @@ public class SecurityConfig {
     private final CustomAccessDeniedHandler customAccessDeniedHandler;
     private final JwtTokenResolver jwtTokenResolver;
 
-    private static final String[] API_PUBLIC_URLS = {
+    /** 로그인도 CSRF 검사도 필요 없는 주소. 공개 경로는 이 파일의 목록에만 둔다. */
+    private static final String[] AUTH_ENTRY_URLS = {
             "/api/auth/signup",
             "/api/auth/login",
+            "/api/auth/demo",
             "/api/auth/refresh",
             "/api/auth/kakao/callback",
             "/api/auth/csrf-token"
     };
 
-    private static final String[] COMMON_PUBLIC_URLS = {
-            "/",
-            "/error",
-            "/actuator/**",
-            "/swagger-ui/**",
-            "/swagger-ui.html",
-            "/v3/api-docs",
-            "/v3/api-docs/**"
+    /** 로그인 없이 볼 수 있는 조회 주소. */
+    private static final String[] PUBLIC_GET_URLS = {
+            "/api/starterPack/packs",
+            "/api/starterPack/packs/*",
+            "/api/starterPack/categories/*/packs",
+            "/api/starterPack/*/comments",
+            "/api/feeds",
+            "/api/files/**"
     };
 
     @Bean
@@ -64,13 +66,13 @@ public class SecurityConfig {
     }
 
     @Bean
-    public CsrfTokenRepository csrfTokenRepository() {
+    public CsrfTokenRepository csrfTokenRepository(@Value("${app.cookie.secure}") boolean cookieSecure) {
         PlainTextCookieCsrfTokenRepository repository = new PlainTextCookieCsrfTokenRepository();
         repository.setCookieName("XSRF-TOKEN");
         repository.setHeaderName("X-XSRF-TOKEN");
-        repository.setSecure(true);
+        repository.setSecure(cookieSecure);
         repository.setCookiePath("/");
-        repository.setSameSite("None");
+        repository.setSameSite("Lax");
         return repository;
     }
 
@@ -83,42 +85,27 @@ public class SecurityConfig {
 
     @Bean
     @Order(1)
-    public SecurityFilterChain apiFilterChain(HttpSecurity http) throws Exception {
+    public SecurityFilterChain apiFilterChain(HttpSecurity http, CsrfTokenRepository csrfTokenRepository) throws Exception {
         http
                 .securityMatcher("/api/**")
                 .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS)) // 세션 STATELESS
                 .csrf(csrf -> csrf
-                        .csrfTokenRepository(csrfTokenRepository())
+                        .csrfTokenRepository(csrfTokenRepository)
                         .csrfTokenRequestHandler(csrfTokenRequestHandler())
-                        .ignoringRequestMatchers(
-                                "/api/auth/signup",
-                                "/api/auth/login",
-                                "/api/auth/refresh",
-                                "/api/auth/kakao/callback",
-                                "/api/auth/csrf-token"
-                        )
+                        .ignoringRequestMatchers(AUTH_ENTRY_URLS)
                 )
                 .formLogin(form -> form.disable())
                 .httpBasic(basic -> basic.disable())
                 .authorizeHttpRequests(auth -> auth
-                        .requestMatchers("/api/debug/**").permitAll()
-                        .requestMatchers(HttpMethod.GET,
-                                "/api/feeds", "/api/feeds/**", // feed 관련 GET 요청
-                                "/api/starterPack/packs", "/api/starterPack/packs/**", "/api/api/starterPack/categories/**", // starterpack 관련 GET 요청
-                                "/api/starterPack/*/comments",
-                                "/api/products", "/api/products/**",
-                                "/api/categories", // 카테고리 조회 GET 요청
-                                "/api/feeds/*/likes",
-                                "/api/starterPack/packs/*/likes",
-                                "/api/members/*/mypage" // 마이페이지 조회
-                        ).permitAll()
-                        .requestMatchers(API_PUBLIC_URLS).permitAll()
-                        .requestMatchers(COMMON_PUBLIC_URLS).permitAll()
+                        .requestMatchers(AUTH_ENTRY_URLS).permitAll()
+                        .requestMatchers(HttpMethod.GET, PUBLIC_GET_URLS).permitAll()
+                        // 로그아웃은 로그인 없이도 부를 수 있지만 CSRF 검사는 받는다.
+                        .requestMatchers(HttpMethod.POST, "/api/auth/logout").permitAll()
                         .anyRequest().authenticated()
                 )
                 .addFilterBefore(
                         new JwtTokenFilter(userDetailsService, jwtTokenUtil,
-                                Stream.of(API_PUBLIC_URLS, COMMON_PUBLIC_URLS).flatMap(Stream::of).toList(),
+                                List.of(AUTH_ENTRY_URLS),
                                 jwtTokenResolver),
                         UsernamePasswordAuthenticationFilter.class
                 )
@@ -143,7 +130,7 @@ public class SecurityConfig {
                 .formLogin(form -> form.disable())
                 .httpBasic(basic -> basic.disable())
                 .addFilterBefore(
-                new JwtTokenFilter(userDetailsService, jwtTokenUtil, Arrays.asList(COMMON_PUBLIC_URLS), jwtTokenResolver),
+                new JwtTokenFilter(userDetailsService, jwtTokenUtil, List.of(), jwtTokenResolver),
                 UsernamePasswordAuthenticationFilter.class)
                 .exceptionHandling(ex -> ex
                         .authenticationEntryPoint(customAuthenticationEntryPoint)

@@ -18,6 +18,12 @@ public enum ErrorCode {
     INVALID_INPUT_VALUE(HttpStatus.BAD_REQUEST,
             "G003",
             "입력값이 올바르지 않습니다."),
+    NOT_FOUND(HttpStatus.NOT_FOUND,
+            "G004",
+            "요청한 주소를 찾을 수 없습니다."),
+    METHOD_NOT_ALLOWED(HttpStatus.METHOD_NOT_ALLOWED,
+            "G005",
+            "지원하지 않는 요청 방식입니다."),
 
     //Category
     CATEGORY_NOT_FOUND(HttpStatus.NOT_FOUND,
