@@ -1,5 +1,6 @@
 package com.starterpack.pack.repository;
 
+import org.springframework.data.jpa.repository.Modifying;
 import com.starterpack.member.entity.Member;
 import com.starterpack.pack.entity.Pack;
 import com.starterpack.pack.entity.PackLike;
@@ -16,4 +17,8 @@ public interface PackLikeRepository extends JpaRepository<PackLike, Long> {
 
     @Query("SELECT pl.pack.id FROM PackLike pl WHERE pl.member = :member AND pl.pack.id IN :packIds")
     Set<Long> findPackIdsByMemberAndPackIds(@Param("member") Member member, @Param("packIds") List<Long> packIds);
+
+    @Modifying(flushAutomatically = true, clearAutomatically = true)
+    @Query("DELETE FROM PackLike l WHERE l.member = :member")
+    void deleteAllByMember(@Param("member") Member member);
 }

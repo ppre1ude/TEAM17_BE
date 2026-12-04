@@ -1,5 +1,6 @@
 package com.starterpack.pack.repository;
 
+import java.util.List;
 import com.starterpack.member.entity.Member;
 import com.starterpack.pack.entity.PackComment;
 import org.springframework.data.domain.Page;
@@ -33,4 +34,6 @@ public interface PackCommentRepository extends JpaRepository<PackComment, Long> 
         WHERE c.id IN (SELECT l.comment.id FROM PackCommentLike l WHERE l.member = :member)
     """)
     void decrementLikeCountOfLikedBy(@Param("member") Member member);
+
+    List<PackComment> findAllByAuthorAndDeletedFalse(Member author);
 }
