@@ -1,9 +1,8 @@
 package com.starterpack.s3.dto;
 
 /**
- * Presigned URL 발급 후 응답으로 반환할 DTO
- * @param presignedUrl S3에 파일을 PUT 방식으로 업로드할 임시 URL
- * @param fileUrl      업로드 완료 후 DB에 저장될 최종 파일 URL
+ * @param presignedUrl 브라우저가 사진을 PUT 으로 올릴 주소(10분)
+ * @param fileUrl      팩·후기에 넣을 주소("/api/files/...")
  */
 public record PresignedUrlsResponseDto(
         String presignedUrl,

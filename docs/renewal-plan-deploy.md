@@ -36,6 +36,7 @@
 | `DB_USERNAME`, `DB_PASSWORD` | MySQL 서비스의 참조 변수                                              |
 | `JWT_SECRET`             | 새로 만든 임의 값(Base64, 48바이트 이상). 예: `openssl rand -base64 48`    |
 | `STORAGE_ENDPOINT`, `STORAGE_REGION`, `STORAGE_BUCKET`, `STORAGE_ACCESS_KEY`, `STORAGE_SECRET_KEY` | Bucket의 참조 변수 |
+| `STORAGE_PATH_STYLE`     | 넣지 않는다. Bucket의 Credentials 탭이 path-style 주소를 쓰라고 할 때만 `true`           |
 | `FRONTEND_URL`           | 운영 화면 주소(끝에 `/` 없음)                                             |
 | `KAKAO_CLIENT_ID`, `KAKAO_CLIENT_SECRET`, `KAKAO_ADMIN_KEY`, `KAKAO_REDIRECT_URI` | 5단계에서 넣는다               |
 | `ADMIN_EMAIL`, `ADMIN_PASSWORD` | 운영 계정으로 로그인할 이메일과 비밀번호. 사용자가 정한다             |

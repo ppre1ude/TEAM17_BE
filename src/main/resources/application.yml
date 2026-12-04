@@ -37,6 +37,7 @@ storage:
   bucket: ${STORAGE_BUCKET}
   access-key: ${STORAGE_ACCESS_KEY}
   secret-key: ${STORAGE_SECRET_KEY}
+  path-style: ${STORAGE_PATH_STYLE:false}
 
 admin:
   email: ${ADMIN_EMAIL}
