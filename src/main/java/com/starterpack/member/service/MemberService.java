@@ -4,6 +4,7 @@ import com.starterpack.exception.BusinessException;
 import com.starterpack.exception.ErrorCode;
 import com.starterpack.member.dto.MemberCreationRequestDto;
 import com.starterpack.member.entity.Member;
+import com.starterpack.member.entity.Member.Provider;
 import com.starterpack.member.repository.MemberRepository;
 import java.util.List;
 import lombok.RequiredArgsConstructor;
@@ -28,15 +29,29 @@ public class MemberService {
             throw new BusinessException(ErrorCode.MEMBER_EMAIL_DUPLICATED);
         }
 
-        String nickname = request.nickname() != null
-                ? request.nickname()
-                : nicknameService.generateUniqueNickname();
-        if (memberRepository.existsByNickname(nickname)) {
+        if (memberRepository.existsByNickname(request.nickname())) {
             throw new BusinessException(ErrorCode.MEMBER_NICKNAME_DUPLICATED);
         }
 
-        return memberRepository.save(Member.createUser(
-                request.email(), request.encodedPassword(), nickname, request.provider(), request.providerId()));
+        return memberRepository.save(Member.createUser(request.email(), request.encodedPassword(),
+                request.nickname(), request.provider(), request.providerId()));
+    }
+
+    /**
+     * 카카오 회원 번호로 회원을 찾고, 처음이면 가입시킨다. 이메일은 받지 않는다(NULL).
+     * 닉네임이 이미 쓰이고 있으면 뒤에 숫자를 붙인다.
+     */
+    @Transactional
+    public Member findOrCreateKakaoMember(String kakaoId, String nickname, String profileImageUrl) {
+        return memberRepository.findByProviderAndProviderId(Provider.KAKAO, kakaoId).orElseGet(() -> {
+            Member member = Member.createUser(null, null, nicknameService.uniqueFrom(nickname),
+                    Provider.KAKAO, kakaoId);
+            // 칸 길이(500)를 넘는 주소는 버린다.
+            if (profileImageUrl != null && profileImageUrl.length() <= 500) {
+                member.setProfileImageUrl(profileImageUrl);
+            }
+            return memberRepository.save(member);
+        });
     }
 
     /** 활성 여부를 뒤집고 바뀐 값을 돌려준다. */

@@ -1,10 +1,8 @@
 package com.starterpack.auth.service;
 
-import com.starterpack.auth.dto.KakaoTokenResponseDto;
 import com.starterpack.auth.dto.KakaoUserInfoResponseDto;
 import com.starterpack.auth.dto.LocalLoginRequestDto;
 import com.starterpack.auth.dto.LocalSignUpRequestDto;
-import com.starterpack.exception.KakaoAuthException;
 import com.starterpack.auth.jwt.JwtTokenUtil;
 import com.starterpack.auth.kakao.KakaoApiClient;
 import com.starterpack.exception.BusinessException;
@@ -73,20 +71,18 @@ public class AuthService {
                 .orElseThrow(() -> new BusinessException(ErrorCode.INVALID_REFRESH_TOKEN));
     }
 
-    /** 카카오 로그인. 처음이면 가입시킨다. 카카오와 통신하는 동안 DB 트랜잭션을 잡지 않는다. */
+    /**
+     * 카카오 로그인. 처음이면 가입시킨다. 카카오와 통신하는 동안 DB 트랜잭션을 잡지 않는다.
+     * 비활성 회원이면 로그인시키지 않는다.
+     */
     public Member kakaoLogin(String code) {
-        KakaoTokenResponseDto kakaoToken = kakaoApiClient.fetchAccessToken(code);
-        if (kakaoToken == null) {
-            throw new KakaoAuthException("카카오 토큰 발급 실패: 응답 본문이 비어있음");
-        }
+        KakaoUserInfoResponseDto userInfo = kakaoApiClient.fetchUserInfo(kakaoApiClient.fetchAccessToken(code));
 
-        KakaoUserInfoResponseDto userInfo = kakaoApiClient.fetchUserInfo(kakaoToken.accessToken());
-        if (userInfo == null) {
-            throw new KakaoAuthException("사용자 정보 조회 실패: 응답 본문이 비어있음");
+        Member member = memberService.findOrCreateKakaoMember(
+                String.valueOf(userInfo.id()), userInfo.nickname(), userInfo.profileImageUrl());
+        if (!member.getIsActive()) {
+            throw new BusinessException(ErrorCode.LOGIN_FAILED);
         }
-
-        MemberCreationRequestDto creationRequest = MemberCreationRequestDto.fromKakao(userInfo);
-        return memberRepository.findByProviderAndProviderId(Provider.KAKAO, creationRequest.providerId())
-                .orElseGet(() -> memberService.addMember(creationRequest));
+        return member;
     }
 }

@@ -11,6 +11,8 @@ import java.util.Random;
 @RequiredArgsConstructor
 public class NicknameService {
 
+    private static final int MAX_LENGTH = 50;
+
     private final MemberRepository memberRepository;
     
     // 별명 종류 리스트 - 언제든 수정 가능
@@ -49,8 +51,33 @@ public class NicknameService {
         return prefix + randomNumber;
     }
 
-    // 닉네임 중복 확인
-    public boolean isNicknameDuplicate(String nickname) {
-        return memberRepository.existsByNickname(nickname);
+    /**
+     * 바라는 닉네임이 쓰이지 않으면 그대로, 쓰이면 뒤에 2부터 숫자를 붙인다.
+     * 비어 있으면 임의 닉네임이다. 50자를 넘지 않게 자른다.
+     */
+    public String uniqueFrom(String base) {
+        if (base == null || base.isBlank()) {
+            return generateUniqueNickname();
+        }
+
+        String wanted = cut(base.strip(), MAX_LENGTH);
+        if (!memberRepository.existsByNickname(wanted)) {
+            return wanted;
+        }
+        for (int number = 2; ; number++) {
+            String suffix = String.valueOf(number);
+            String candidate = cut(wanted, MAX_LENGTH - suffix.length()) + suffix;
+            if (!memberRepository.existsByNickname(candidate)) {
+                return candidate;
+            }
+        }
+    }
+
+    /** 글자 수(코드 포인트)로 자른다. 이모지 가운데를 자르지 않는다. */
+    private static String cut(String text, int maxLength) {
+        if (text.codePointCount(0, text.length()) <= maxLength) {
+            return text;
+        }
+        return text.substring(0, text.offsetByCodePoints(0, maxLength));
     }
 }

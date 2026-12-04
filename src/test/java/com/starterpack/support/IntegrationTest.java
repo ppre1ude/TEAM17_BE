@@ -1,10 +1,12 @@
 package com.starterpack.support;
 
+import com.starterpack.auth.kakao.KakaoApiClient;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.context.annotation.Import;
 import org.springframework.test.context.ActiveProfiles;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -31,4 +33,8 @@ public abstract class IntegrationTest {
 
     @Autowired
     protected Fixtures fx;
+
+    /** 테스트는 카카오에 요청하지 않는다. 모든 테스트가 같은 컨텍스트를 쓰도록 여기서 바꿔 둔다. */
+    @MockitoBean
+    protected KakaoApiClient kakao;
 }

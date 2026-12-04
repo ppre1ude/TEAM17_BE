@@ -1,6 +1,7 @@
 package com.starterpack.auth.controller;
 
 import com.starterpack.auth.AuthCookies;
+import com.starterpack.auth.SafeRedirect;
 import com.starterpack.auth.dto.LocalLoginRequestDto;
 import com.starterpack.auth.dto.LocalSignUpRequestDto;
 import com.starterpack.auth.dto.MeResponseDto;
@@ -16,6 +17,8 @@ import jakarta.validation.Valid;
 import java.io.IOException;
 import java.util.Map;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseCookie;
@@ -30,6 +33,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
+@Slf4j
 @RestController
 @RequestMapping("/api/auth")
 @RequiredArgsConstructor
@@ -39,6 +43,9 @@ public class AuthController {
     private final AuthCookies authCookies;
     private final JwtTokenUtil jwtTokenUtil;
     private final CsrfTokenRepository csrfTokenRepository;
+
+    @Value("${app.frontend-url}")
+    private String frontendUrl;
 
     @PostMapping("/signup")
     @Operation(summary = "이메일 가입", description = "이메일, 비밀번호, 닉네임으로 가입합니다.")
@@ -90,11 +97,37 @@ public class AuthController {
         return ResponseEntity.ok(MeResponseDto.from(member));
     }
 
+    /**
+     * 카카오가 브라우저를 돌려보내는 주소. 화면이 아니라 브라우저 이동이므로 언제나 화면으로 돌려보낸다.
+     * 성공하면 쿠키 둘과 함께 state 의 경로로, 사용자가 취소했거나 실패하면 쿠키 없이 로그인 화면으로 보낸다.
+     */
     @GetMapping("/kakao/callback")
     @Operation(summary = "[내부 API] 카카오 로그인 콜백", description = "카카오가 준 인가 코드로 로그인하거나 가입시킵니다.")
-    public void kakaoCallback(@RequestParam String code, HttpServletResponse response) throws IOException {
-        issueCookies(response, authService.kakaoLogin(code));
-        response.sendRedirect("https://team-17-fe-theta.vercel.app");
+    public void kakaoCallback(
+            @RequestParam(required = false) String code,
+            @RequestParam(required = false) String state,
+            HttpServletResponse response
+    ) throws IOException {
+        if (code == null) {
+            response.sendRedirect(frontend("/login"));
+            return;
+        }
+
+        Member member;
+        try {
+            member = authService.kakaoLogin(code);
+        } catch (RuntimeException e) {
+            log.warn("카카오 로그인 실패: {}", e.getMessage());
+            response.sendRedirect(frontend("/login"));
+            return;
+        }
+
+        issueCookies(response, member);
+        response.sendRedirect(frontend(SafeRedirect.path(state)));
+    }
+
+    private String frontend(String path) {
+        return frontendUrl.replaceAll("/+$", "") + path;
     }
 
     @GetMapping("/csrf-token")

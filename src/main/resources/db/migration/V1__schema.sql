@@ -15,7 +15,8 @@ create table member (
     updated_at        datetime(6)  not null,
     primary key (user_id),
     constraint uk_member_email unique (email),
-    constraint uk_member_nickname unique (nickname)
+    constraint uk_member_nickname unique (nickname),
+    constraint uk_member_provider unique (provider, provider_id)
 ) engine = InnoDB default charset = utf8mb4;
 
 create table category (
