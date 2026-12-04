@@ -40,8 +40,9 @@ storage:
   path-style: ${STORAGE_PATH_STYLE:false}
 
 admin:
-  email: ${ADMIN_EMAIL}
-  password: ${ADMIN_PASSWORD}
+  # 비워 두면 서버는 뜨고 운영 계정으로 로그인만 할 수 없다.
+  email: ${ADMIN_EMAIL:}
+  password: ${ADMIN_PASSWORD:}
 
 management:
   endpoints:
