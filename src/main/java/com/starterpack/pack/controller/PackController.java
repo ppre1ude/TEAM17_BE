@@ -4,12 +4,12 @@ import com.starterpack.auth.login.Login;
 import com.starterpack.member.entity.Member;
 import com.starterpack.pack.dto.PackBookmarkResponseDto;
 import com.starterpack.pack.dto.PackCommentAddRequestDto;
+import com.starterpack.pack.dto.PackCommentLikeResponseDto;
 import com.starterpack.pack.dto.PackCommentResponseDto;
 import com.starterpack.pack.dto.PackCommentUpdateRequestDto;
 import com.starterpack.pack.dto.PackCreateRequestDto;
 import com.starterpack.pack.dto.PackDetailResponseDto;
 import com.starterpack.pack.dto.PackLikeResponseDto;
-import com.starterpack.pack.dto.PackUpdateRequestDto;
 import com.starterpack.pack.entity.Pack;
 import com.starterpack.pack.service.PackCommentService;
 import com.starterpack.pack.service.PackService;
@@ -24,7 +24,6 @@ import java.util.Map;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
-import org.springframework.data.domain.Sort;
 import org.springframework.data.web.PageableDefault;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -78,8 +77,8 @@ public class PackController {
             @RequestBody @Valid PackCreateRequestDto req,
             @Login Member member
     ) {
-        Pack created = packService.create(req, member); // 엔티티 반환
-        PackDetailResponseDto body = PackDetailResponseDto.forAnonymous(created);
+        Pack created = packService.create(req, member);
+        PackDetailResponseDto body = packService.getPackDetail(created.getId(), member);
         return ResponseEntity
                 .created(URI.create("/api/starterPack/packs/" + body.id())) // base path 정합성
                 .body(body);
@@ -90,11 +89,11 @@ public class PackController {
     @SecurityRequirement(name = "cookieAuth")
     public ResponseEntity<PackDetailResponseDto> update(
             @PathVariable @Positive Long id,
-            @RequestBody @Valid PackUpdateRequestDto req,
+            @RequestBody @Valid PackCreateRequestDto req,
             @Login Member member
     ) {
         packService.update(id, req, member);
-        PackDetailResponseDto response = packService.getPackDetail(id, member);;
+        PackDetailResponseDto response = packService.getPackDetail(id, member);
 
         return ResponseEntity.ok(response);
 
@@ -141,9 +140,10 @@ public class PackController {
             description = "지정된 팩의 댓글 목록을 페이지로 조회합니다. 기본 정렬은 생성일 오름차순(오래된순)입니다. 소프트 삭제된 댓글은 '삭제된 댓글입니다' 형태로 노출됩니다.")
     public ResponseEntity<Page<PackCommentResponseDto>> getComments(
             @PathVariable Long packId,
-            @PageableDefault(size = 20, sort = "createdAt", direction = Sort.Direction.ASC) Pageable pageable
+            @Login(required = false) Member member,
+            @PageableDefault(size = 20) Pageable pageable
     ) {
-        Page<PackCommentResponseDto> page = packCommentService.getComments(packId, pageable);
+        Page<PackCommentResponseDto> page = packCommentService.getComments(packId, member, pageable);
         return ResponseEntity.ok(page);
     }
 
@@ -173,6 +173,16 @@ public class PackController {
     ) {
         PackCommentResponseDto responseDto = packCommentService.updateComment(commentId, member, requestDto);
         return ResponseEntity.ok(responseDto);
+    }
+
+    @PostMapping("/comments/{commentId}/like")
+    @Operation(summary = "댓글 좋아요 토글", description = "댓글의 좋아요를 추가하거나 취소합니다.")
+    @SecurityRequirement(name = "cookieAuth")
+    public ResponseEntity<PackCommentLikeResponseDto> toggleCommentLike(
+            @PathVariable Long commentId,
+            @Login Member member
+    ) {
+        return ResponseEntity.ok(packCommentService.toggleLike(commentId, member));
     }
 
     @PostMapping("/packs/{id}/bookmark")

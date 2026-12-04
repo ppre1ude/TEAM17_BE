@@ -9,6 +9,7 @@ import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.transaction.annotation.Transactional;
+import software.amazon.awssdk.services.s3.S3Client;
 
 /**
  * MySQL(Testcontainers) 위에서 애플리케이션 전체를 띄우는 테스트의 바탕. 테스트가 끝나면 되돌린다.
@@ -43,4 +44,8 @@ public abstract class IntegrationTest {
     /** 테스트는 카카오에 요청하지 않는다. 모든 테스트가 같은 컨텍스트를 쓰도록 여기서 바꿔 둔다. */
     @MockitoBean
     protected KakaoApiClient kakao;
+
+    /** 테스트는 사진 저장소에 요청하지 않는다. 올릴 주소·보기 주소의 서명은 네트워크 없이 계산되므로 진짜를 쓴다. */
+    @MockitoBean
+    protected S3Client s3;
 }

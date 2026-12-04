@@ -1,42 +1,47 @@
 package com.starterpack.feed.dto;
 
 import com.starterpack.feed.entity.Feed;
-import com.starterpack.hashtag.dto.HashtagResponseDto;
 import java.time.LocalDateTime;
 import java.util.List;
 
+/**
+ * 계약의 "후기". feedType, hashtags, commentCount, bookmarkCount, isBookmarked 는 화면 계약에 남아 있어서
+ * 보내지만 값은 언제나 같다.
+ */
 public record FeedResponseDto(
         Long feedId,
-        AuthorResponseDto author,
+        Long packId,
         String description,
         String imageUrl,
+        String feedType,
+        List<String> hashtags,
+        long likeCount,
+        int commentCount,
+        int bookmarkCount,
+        LocalDateTime createdAt,
+        AuthorResponseDto author,
         CategoryResponseDto category,
-        List<HashtagResponseDto> hashtags,
-        FeedStatsResponseDto stats,
-        InteractionStatusResponseDto interactionStatus,
-        LocalDateTime createdAt
+        boolean packDeleted,
+        boolean isLiked,
+        boolean isBookmarked
 ) {
-    public FeedResponseDto(Feed feed, InteractionStatusResponseDto interactionStatus) {
-        this(
+    public static FeedResponseDto of(Feed feed, boolean isLiked) {
+        return new FeedResponseDto(
                 feed.getId(),
-                AuthorResponseDto.from(feed.getUser()),
+                feed.getPack().getId(),
                 feed.getDescription(),
-                feed.getImageUrl(),
-                CategoryResponseDto.from(feed.getCategory()),
-                feed.getHashtags().stream()
-                                .map(HashtagResponseDto::from)
-                                .toList(),
-                FeedStatsResponseDto.from(feed),
-                interactionStatus,
-                feed.getCreatedAt()
+                feed.getImageUrl() == null ? "" : feed.getImageUrl(),
+                "REVIEW",
+                List.of(),
+                feed.getLikeCount(),
+                0,
+                0,
+                feed.getCreatedAt(),
+                AuthorResponseDto.from(feed.getUser()),
+                CategoryResponseDto.from(feed.getPack().getCategory()),
+                feed.getPack().getDeletedAt() != null,
+                isLiked,
+                false
         );
-    }
-
-    public static FeedResponseDto forAnonymous(Feed feed) {
-        return new FeedResponseDto(feed, InteractionStatusResponseDto.anonymousStatus());
-    }
-
-    public static FeedResponseDto forMember(Feed feed, InteractionStatusResponseDto interactionStatus) {
-        return new FeedResponseDto(feed, interactionStatus);
     }
 }

@@ -53,10 +53,9 @@ class DeleteEngagedContentTest extends IntegrationTest {
         mvc.perform(as(owner, delete("/api/starterPack/packs/{id}", pack.getId()))).andExpect(status().isNoContent());
         em.flush();
 
-        assertThat(rows("pack", "id", pack.getId())).isZero();
-        assertThat(rows("pack_like", "pack_id", pack.getId())).isZero();
-        assertThat(rows("pack_bookmark", "pack_id", pack.getId())).isZero();
-        assertThat(rows("pack_comment", "pack_id", pack.getId())).isZero();
+        // 팩은 행이 남고 지워짐 표시만 생긴다.
+        assertThat(jdbc.queryForObject("select deleted_at from pack where id = ?", java.sql.Timestamp.class,
+                pack.getId())).isNotNull();
     }
 
     @Test

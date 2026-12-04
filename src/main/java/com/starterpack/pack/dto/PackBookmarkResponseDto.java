@@ -1,16 +1,7 @@
 package com.starterpack.pack.dto;
 
 public record PackBookmarkResponseDto(
-        Boolean isBookmarked
+        Boolean isBookmarked,
+        Integer bookmarkCount
 ) {
-    private static final PackBookmarkResponseDto BOOKMARKED = new PackBookmarkResponseDto(true);
-    private static final PackBookmarkResponseDto UNBOOKMARKED = new PackBookmarkResponseDto(false);
-
-    public static PackBookmarkResponseDto bookmarked() {
-        return BOOKMARKED;
-    }
-
-    public static PackBookmarkResponseDto unbookmarked() {
-        return UNBOOKMARKED;
-    }
 }

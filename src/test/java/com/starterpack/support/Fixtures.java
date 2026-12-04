@@ -65,7 +65,8 @@ public class Fixtures {
         int count = Math.max(itemPrices.length, 1);
         for (int i = 0; i < count; i++) {
             pack.addItem(PackItem.builder().pack(pack).name("품목" + (i + 1))
-                    .linkUrl("https://example.com/item/" + (i + 1)).build());
+                    .linkUrl("https://example.com/item/" + (i + 1))
+                    .price(itemPrices.length > 0 ? itemPrices[i] : 0).build());
         }
         return packRepository.save(pack);
     }
@@ -75,8 +76,8 @@ public class Fixtures {
     }
 
     public Feed review(Member author, Pack pack) {
-        return feedRepository.save(Feed.builder().user(author).description("후기" + SEQ.incrementAndGet())
-                .imageUrl("review.jpg").category(pack.getCategory()).build());
+        return feedRepository.save(Feed.builder().user(author).pack(pack)
+                .description("후기" + SEQ.incrementAndGet()).build());
     }
 
     public Cookie loginCookie(Member m) {

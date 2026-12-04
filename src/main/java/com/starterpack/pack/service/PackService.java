@@ -15,18 +15,16 @@ import com.starterpack.pack.dto.PackCreateRequestDto;
 import com.starterpack.pack.dto.PackDetailResponseDto;
 import com.starterpack.pack.dto.PackItemDto;
 import com.starterpack.pack.dto.PackLikeResponseDto;
-import com.starterpack.pack.dto.PackUpdateRequestDto;
 import com.starterpack.pack.entity.Pack;
-import com.starterpack.pack.entity.PackItem;
-import com.starterpack.pack.entity.PackLike;
-import com.starterpack.pack.repository.PackLikeRepository;
 import com.starterpack.pack.entity.PackBookmark;
+import com.starterpack.pack.entity.PackLike;
 import com.starterpack.pack.repository.PackBookmarkRepository;
+import com.starterpack.pack.repository.PackLikeRepository;
 import com.starterpack.pack.repository.PackRepository;
+import com.starterpack.s3.service.S3Service;
 import jakarta.persistence.EntityManager;
 import java.util.List;
 import java.util.Set;
-
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -35,58 +33,42 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 public class PackService {
 
+    private static final String PHOTO_DIR = "packs";
+
     private final PackRepository packRepository;
     private final CategoryRepository categoryRepository;
     private final PackLikeRepository packLikeRepository;
     private final PackBookmarkRepository packBookmarkRepository;
     private final EntityManager entityManager;
     private final HashtagService hashtagService;
+    private final S3Service s3Service;
 
     @Transactional(readOnly = true)
     public List<PackDetailResponseDto> getPacks(Member member) {
-        List<Pack> packs = packRepository.findAll();
-
-        return convertPacksToDto(packs, member);
-    }
-
-    @Transactional(readOnly = true)
-    public List<Pack> getPacksForAdmin() {
-        List<Pack> packs = packRepository.findAll();
-        packs.forEach(pack ->
-                pack.getPackHashtags().forEach(ph -> ph.getHashtag().getName())
-        );
-        return packs;
-
+        return convertPacksToDto(packRepository.findAllActive(), member);
     }
 
     @Transactional(readOnly = true)
     public List<PackDetailResponseDto> getPacksByCategory(Long categoryId, Member member) {
-        List<Pack> packs = packRepository.findAllByCategoryIdWithItems(categoryId);
-
-        return convertPacksToDto(packs, member);
+        return convertPacksToDto(packRepository.findAllActiveByCategoryId(categoryId), member);
     }
 
     @Transactional(readOnly = true)
     public PackDetailResponseDto getPackDetail(Long id, Member member) {
-        Pack pack = packRepository.findWithItemsById(id)
-                .orElseThrow(() -> new BusinessException(ErrorCode.PACK_NOT_FOUND));
+        Pack pack = findPackById(id);
 
         if (member == null) {
             return PackDetailResponseDto.forAnonymous(pack);
-        } else {
-            boolean isLiked = packLikeRepository.existsByPackAndMember(pack, member);
-            boolean isBookmarked = packBookmarkRepository.existsByPackAndMember(pack, member);
-
-            return PackDetailResponseDto.forMember(
-                    pack,
-                    InteractionStatusResponseDto.of(isLiked, isBookmarked));
         }
+        boolean isLiked = packLikeRepository.existsByPackAndMember(pack, member);
+        boolean isBookmarked = packBookmarkRepository.existsByPackAndMember(pack, member);
+        return PackDetailResponseDto.forMember(pack, InteractionStatusResponseDto.of(isLiked, isBookmarked));
     }
 
     @Transactional
     public Pack create(PackCreateRequestDto req, Member member) {
-
         Category category = findCategoryById(req.categoryId());
+        String mainImageUrl = ownPhotoOrNone(req.mainImageUrl(), member);
 
         List<Hashtag> hashtags = hashtagService.resolveHashtags(req.hashtagNames());
 
@@ -94,23 +76,13 @@ public class PackService {
                 .category(category)
                 .member(member)
                 .name(req.name())
-                .price(req.price())
-                .mainImageUrl(req.mainImageUrl())
+                .mainImageUrl(mainImageUrl)
                 .description(req.description())
                 .hashtags(hashtags)
                 .build();
 
-        if (req.items() != null) {
-            for (PackItemDto itemDto : req.items()) {
-                PackItem item = PackItem.builder()
-                        .pack(pack)
-                        .name(itemDto.name())
-                        .linkUrl(itemDto.linkUrl())
-                        .description(itemDto.description())
-                        .imageUrl(itemDto.imageUrl())
-                        .build();
-                pack.addItem(item);
-            }
+        for (PackItemDto itemDto : req.items()) {
+            pack.addItem(itemDto.toEntity(pack));
         }
 
         hashtagService.incrementUsageCount(hashtags);
@@ -119,60 +91,67 @@ public class PackService {
     }
 
     @Transactional
-    public Pack update(Long id, PackUpdateRequestDto req, Member member) {
+    public void update(Long id, PackCreateRequestDto req, Member member) {
         Pack pack = findPackById(id);
-
-        // 권한 체크
         validatePackOwnership(pack, member);
 
-        Category newCategory = (req.categoryId() != null)
-                ? findCategoryById(req.categoryId())
-                : null;
+        Category category = findCategoryById(req.categoryId());
+        String oldImageUrl = pack.getMainImageUrl();
+        String mainImageUrl = ownPhotoOrNone(req.mainImageUrl(), pack.getMember());
 
-        // Pack 기본 정보 업데이트
-        pack.update(
-                newCategory,
-                req.name(),
-                req.price(),
-                req.mainImageUrl(),
-                req.description()
-        );
+        pack.update(category, req.name(), mainImageUrl, req.description(), req.items());
 
-        pack.updateItems(req.items());
-
-        List<Hashtag> hashtags = hashtagService.resolveHashtags(req.hashtagNames());
-
-        HashtagUpdateResult result = pack.updateHashtag(hashtags);
-
+        HashtagUpdateResult result = pack.updateHashtag(hashtagService.resolveHashtags(req.hashtagNames()));
         hashtagService.incrementUsageCount(result.added());
         hashtagService.decrementUsageCount(result.removed());
 
-        return pack; 
+        if (oldImageUrl != null && !oldImageUrl.equals(mainImageUrl)) {
+            deletePhoto(oldImageUrl);
+        }
     }
 
-    // Pack 조회 메서드
+    /** 지워진 팩은 없는 팩과 같다. */
     private Pack findPackById(Long id) {
-        return packRepository.findById(id)
+        return packRepository.findActiveById(id)
                 .orElseThrow(() -> new BusinessException(ErrorCode.PACK_NOT_FOUND));
     }
 
-    // 카테고리 조회 메서드
     private Category findCategoryById(Long categoryId) {
         return categoryRepository.findById(categoryId)
-                .orElseThrow(() -> new BusinessException(ErrorCode.CATEGORY_NOT_FOUND));
+                .orElseThrow(() -> new BusinessException(ErrorCode.INVALID_INPUT_VALUE, "없는 취미입니다."));
     }
 
+    /**
+     * 팩에는 작성자가 올린 사진만 넣는다. 남의 사진 주소를 넣고 팩을 지워서 남의 파일을 지우는 것을 막는다.
+     * 사진이 없으면 null 로 저장한다.
+     */
+    private String ownPhotoOrNone(String mainImageUrl, Member author) {
+        if (mainImageUrl.isEmpty()) {
+            return null;
+        }
+        if (!s3Service.isOwnFileUrl(mainImageUrl, PHOTO_DIR, author.getUserId())) {
+            throw new BusinessException(ErrorCode.INVALID_INPUT_VALUE, "사진 주소가 올바르지 않습니다.");
+        }
+        return mainImageUrl;
+    }
+
+    // ponytail: 커밋 전에 파일을 지운다. 커밋이 실패하면 행이 없는 파일을 가리킨다. 문제가 되면 커밋 뒤로 옮긴다.
+    private void deletePhoto(String fileUrl) {
+        s3Service.deleteByFileUrl(fileUrl);
+    }
+
+    /** 행을 지우지 않고 지워짐 표시만 남긴다. 그 팩의 후기는 남아서 "삭제된 팩"으로 보인다. */
     @Transactional
     public void delete(Long id, Member member) {
         Pack pack = findPackById(id);
-
-        // 권한 체크
         validatePackOwnership(pack, member);
 
-        List<Hashtag> hashtags = pack.getHashtags();
-        hashtagService.decrementUsageCount(hashtags);
+        hashtagService.decrementUsageCount(pack.getHashtags());
+        pack.markDeleted();
 
-        packRepository.delete(pack);
+        if (pack.getMainImageUrl() != null) {
+            deletePhoto(pack.getMainImageUrl());
+        }
     }
 
     @Transactional
@@ -197,16 +176,16 @@ public class PackService {
     public PackBookmarkResponseDto togglePackBookmark(Long id, Member member) {
         Pack pack = findPackById(id);
 
-        int deletedRows = packBookmarkRepository.deleteByPackAndMember(pack, member);
+        boolean wasBookmarked = packBookmarkRepository.deleteByPackAndMember(pack, member) > 0;
 
-        if (deletedRows > 0) {
+        if (wasBookmarked) {
             packRepository.decrementPackBookmarkCount(id);
-            return PackBookmarkResponseDto.unbookmarked();
         } else {
             packBookmarkRepository.save(new PackBookmark(pack, member));
             packRepository.incrementPackBookmarkCount(id);
-            return PackBookmarkResponseDto.bookmarked();
         }
+        entityManager.refresh(pack);
+        return new PackBookmarkResponseDto(!wasBookmarked, pack.getPackBookmarkCount());
     }
 
     private void validatePackOwnership(Pack pack, Member member) {

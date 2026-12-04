@@ -7,7 +7,7 @@ import java.util.regex.Pattern;
 
 public class HashtagValidator implements ConstraintValidator<HashtagCheck, List<String>> {
     private static final Pattern PATTERN = Pattern.compile("^[a-zA-Z0-9가-힣]+$");
-    private static final int MAX_LENGTH = 20;
+    private static final int MAX_LENGTH = 15;
 
     @Override
     public void initialize(HashtagCheck constraintAnnotation) {}

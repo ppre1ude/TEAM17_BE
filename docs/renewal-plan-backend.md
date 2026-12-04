@@ -420,7 +420,7 @@ void 나머지는_루트(String s)                                        // Rev
 @Test void 모르는_contentType은_400()            // "image/svg+xml", "text/html"
 @Test void 로그인_안_하면_401()
 @Test void 데모_계정도_올릴_주소를_받는다()
-@Test void 보기_주소로_302_이동한다()             // Location 이 storage.endpoint 로 시작, Cache-Control private, max-age=1800
+@Test void 보기_주소로_302_이동한다()             // Location 이 버킷 주소(storage.endpoint 의 호스트 앞에 버킷 이름)로 시작, Cache-Control private, max-age=1800
 @Test void 모양이_틀린_키는_404()                // /api/files/packs/x.jpg, /api/files/other/1-{uuid}.jpg, /api/files/packs/1-{uuid}.svg
 @Test void isOwnFileUrl은_남의_번호면_거짓()      // Review Focus 1
 @Test void deleteByFileUrl은_우리_주소만_지운다() // 외부 주소·빈 값 → S3Client 호출 없음
@@ -436,7 +436,7 @@ void 나머지는_루트(String s)                                        // Rev
 
 **Files:**
 
-- Modify: `pack/entity/Pack.java`(지움 `price`. 더함 `reviewCount`, `createdAt`, `updatedAt`, `deletedAt`. 취미 필수), `pack/entity/PackItem.java`(더함 `price`. 지움 `description`, `imageUrl`. 링크 필수), `category/entity/Category.java`(`src` 지움), `V1__schema.sql`
+- Modify: `pack/entity/Pack.java`(지움 `price`. 더함 `reviewCount`, `createdAt`, `updatedAt`, `deletedAt`. 취미 필수), `pack/entity/PackItem.java`(더함 `price`. 지움 `description`, `imageUrl`. 링크는 없으면 빈 글자), `category/entity/Category.java`(`src` 지움), `V1__schema.sql`
 - Modify: `pack/dto/PackCreateRequestDto.java`, `PackUpdateRequestDto.java`, `PackItemDto.java`, `PackDetailResponseDto.java`, `PackLikeResponseDto.java`, `PackBookmarkResponseDto.java`. Delete: `PackResponseDto.java`
 - Modify: `pack/repository/PackRepository.java`, `pack/service/PackService.java`, `pack/controller/PackController.java`, `admin/pack/AdminPackController.java`, `templates/admin/packs/list.html`
 - Test: `src/test/java/com/starterpack/pack/PackApiTest.java`
@@ -446,7 +446,7 @@ void 나머지는_루트(String s)                                        // Rev
 - Consumes: `S3Service.isOwnFileUrl`·`deleteByFileUrl`, `Member.displayName()`·`displayProfileImageUrl()`.
 - Produces:
   - 요청 본문(만들기·고치기 같음): `{ categoryId, name, description, mainImageUrl, items:[{ name, linkUrl, price }], hashtagNames:[] }`. 본문의 `price`와 모르는 칸은 무시한다.
-  - 입력 규칙(프론트엔드 `src/utils/packForm.ts`와 같다): 이름은 앞뒤 공백을 빼고 1~40자. 설명 200자 이하. 품목 1~30개, 품목 이름 1~60자, 품목 가격 0 이상 99,999,999 이하 정수, 링크는 `http://`·`https://`로 시작하는 주소. 태그 10개 이하, 각 15자 이하, `^[가-힣a-zA-Z0-9]+$`. 취미는 있는 번호. `mainImageUrl`은 `""`이거나 작성자의 `packs` 사진 주소(`isOwnFileUrl`).
+  - 입력 규칙(프론트엔드 `src/utils/packForm.ts`와 같다): 이름은 앞뒤 공백을 빼고 1~40자. 설명 200자 이하. 품목 1~30개, 품목 이름 1~60자, 품목 가격 0 이상 99,999,999 이하 정수, 링크는 비었거나 `http://`·`https://`로 시작하는 주소. 태그 10개 이하, 각 15자 이하, `^[가-힣a-zA-Z0-9]+$`. 취미는 있는 번호. `mainImageUrl`은 `""`이거나 작성자의 `packs` 사진 주소(`isOwnFileUrl`).
   - `PackRepository`: `Optional<Pack> findActiveById(Long id)`, `List<Pack> findAllActive()`, `List<Pack> findAllActiveByCategoryId(Long categoryId)`(모두 `deleted_at is null`, 최신순), `incrementReviewCount(Long id)`, `decrementReviewCount(Long id)`.
   - `PackService.delete(Long id, Member member)`: `deletedAt`을 채우고 `mainImageUrl`의 파일을 지운다. 204.
   - 지워진 팩은 상세·고치기·지우기·좋아요·저장이 모두 404다.

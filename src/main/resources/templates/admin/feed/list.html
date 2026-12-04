@@ -41,13 +41,13 @@
               <td th:text="${feed.id}">1</td>
               <td>
                 <div class="feed-row">
-                  <img class="thumb thumb-56" th:src="${feed.imageUrl}" alt=""/>
+                  <img class="thumb thumb-56" th:if="${feed.imageUrl != null}" th:src="${feed.imageUrl}" alt=""/>
                   <div class="feed-row__text">
                     <div class="description-text" th:text="${feed.description}">후기 내용</div>
                   </div>
                 </div>
               </td>
-              <td th:text="${feed.user.nickname}">작성자</td>
+              <td th:text="${feed.user.displayName()}">작성자</td>
               <td class="text-center" th:text="${feed.likeCount}">0</td>
               <td th:text="${#temporals.format(feed.createdAt, 'yyyy-MM-dd HH:mm')}">2024-01-01 12:00</td>
               <td class="actions">

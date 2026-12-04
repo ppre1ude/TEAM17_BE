@@ -1,5 +1,6 @@
 package com.starterpack.config;
 
+import java.net.URI;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -7,43 +8,43 @@ import software.amazon.awssdk.auth.credentials.AwsBasicCredentials;
 import software.amazon.awssdk.auth.credentials.StaticCredentialsProvider;
 import software.amazon.awssdk.regions.Region;
 import software.amazon.awssdk.services.s3.S3Client;
+import software.amazon.awssdk.services.s3.S3Configuration;
 import software.amazon.awssdk.services.s3.presigner.S3Presigner;
 
+/** 사진 저장소(S3 호환, Railway Storage Bucket)에 붙는 클라이언트. */
 @Configuration
 public class S3Config {
 
-    @Value("${storage.access-key}")
-    private String accessKey;
-    @Value("${storage.secret-key}")
-    private String secretKey;
-    @Value("${storage.region}")
-    private String region;
+    private final URI endpoint;
+    private final Region region;
+    private final StaticCredentialsProvider credentials;
+    private final S3Configuration addressing;
 
+    public S3Config(
+            @Value("${storage.endpoint}") String endpoint,
+            @Value("${storage.region}") String region,
+            @Value("${storage.access-key}") String accessKey,
+            @Value("${storage.secret-key}") String secretKey,
+            // 새 Railway 버킷은 버킷 이름이 주소 앞에 붙는다(기본). 버킷의 Credentials 탭이 path-style 이라고 하면 켠다.
+            @Value("${storage.path-style:false}") boolean pathStyle
+    ) {
+        this.endpoint = URI.create(endpoint);
+        this.region = Region.of(region);
+        this.credentials = StaticCredentialsProvider.create(AwsBasicCredentials.create(accessKey, secretKey));
+        this.addressing = S3Configuration.builder().pathStyleAccessEnabled(pathStyle).build();
+    }
+
+    /** 올릴 주소와 보기 주소에 서명한다. 네트워크를 쓰지 않는다. */
     @Bean
     public S3Presigner s3Presigner() {
-        // 주입받은 키와 리전 정보를 사용하여 AWS 자격 증명 객체 생성
-        AwsBasicCredentials credentials = AwsBasicCredentials.create(accessKey, secretKey);
-
-        // 자격 증명과 리전으로 S3Presigner 클라이언트 객체를 생성하여 반환
-        return S3Presigner.builder()
-                .region(Region.of(region))
-                .credentialsProvider(StaticCredentialsProvider.create(credentials))
-                .build();
+        return S3Presigner.builder().endpointOverride(endpoint).region(region)
+                .credentialsProvider(credentials).serviceConfiguration(addressing).build();
     }
 
-    /**
-     * 일반 S3 작업을 위한 S3Client를 Bean으로 등록합니다.
-     */
+    /** 파일을 지울 때 쓴다. */
     @Bean
     public S3Client s3Client() {
-        // AWS 자격 증명 객체를 생성합니다.
-        AwsBasicCredentials credentials = AwsBasicCredentials.create(accessKey, secretKey);
-
-        // S3Client 객체를 빌더 패턴으로 생성하여 반환합니다.
-        return S3Client.builder()
-                .region(Region.of(region))
-                .credentialsProvider(StaticCredentialsProvider.create(credentials))
-                .build();
+        return S3Client.builder().endpointOverride(endpoint).region(region)
+                .credentialsProvider(credentials).serviceConfiguration(addressing).build();
     }
-
 }

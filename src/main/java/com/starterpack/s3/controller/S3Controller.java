@@ -1,5 +1,7 @@
 package com.starterpack.s3.controller;
 
+import com.starterpack.auth.login.Login;
+import com.starterpack.member.entity.Member;
 import com.starterpack.s3.service.S3Service;
 import com.starterpack.s3.dto.PresignedUrlsRequestDto;
 import com.starterpack.s3.dto.PresignedUrlsResponseDto;
@@ -18,26 +20,19 @@ import org.springframework.web.bind.annotation.RestController;
 @RestController
 @RequestMapping("/api/s3")
 @RequiredArgsConstructor
-@Tag(name = "S3 File Upload", description = "S3 파일 업로드 관련 API")
+@Tag(name = "사진", description = "사진 올리기")
 public class S3Controller {
 
     private final S3Service s3Service;
 
-    /**
-     * 파일 업로드를 위한 Presigned URL을 생성하여 반환합니다.
-     * @param requestDto 업로드할 파일의 이름
-     * @param dirName    파일을 저장할 S3 내의 디렉토리 이름 (예: "feeds", "profiles")
-     * @return Presigned URL과 최종 파일 URL
-     */
     @PostMapping("/presigned-urls")
-    @Operation(summary = "Presigned URL 다중 생성", description = "여러 파일 업로드를 위한 임시 URL 목록을 발급합니다")
+    @Operation(summary = "사진 올릴 주소", description = "사진마다 저장소에 바로 올릴 주소(10분)와 팩·후기에 넣을 주소를 줍니다.")
     @SecurityRequirement(name = "CookieAuthentication")
     public ResponseEntity<List<PresignedUrlsResponseDto>> getPresignedUrls(
+            @Login Member member,
             @RequestBody PresignedUrlsRequestDto requestDto,
             @RequestParam String dirName
     ) {
-        List<PresignedUrlsResponseDto> responseDto = s3Service.generatePresignedUrls(dirName, requestDto);
-
-        return ResponseEntity.ok(responseDto);
+        return ResponseEntity.ok(s3Service.generatePresignedUrls(dirName, requestDto, member.getUserId()));
     }
 }

@@ -2,7 +2,7 @@ package com.starterpack.admin.pack;
 
 import com.starterpack.auth.login.Login;
 import com.starterpack.member.entity.Member;
-import com.starterpack.pack.dto.PackResponseDto;
+import com.starterpack.pack.dto.PackDetailResponseDto;
 import com.starterpack.pack.service.PackService;
 import java.util.List;
 import lombok.RequiredArgsConstructor;
@@ -25,9 +25,7 @@ public class AdminPackController {
 
     @GetMapping
     public String list(Model model) {
-        List<PackResponseDto> packs = packService.getPacksForAdmin().stream()
-                .map(PackResponseDto::from)
-                .toList();
+        List<PackDetailResponseDto> packs = packService.getPacks(null);
 
         model.addAttribute("packs", packs);
         return "admin/packs/list";
