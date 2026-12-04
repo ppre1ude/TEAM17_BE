@@ -5,6 +5,7 @@ import com.starterpack.exception.ErrorCode;
 import com.starterpack.member.dto.MemberCreationRequestDto;
 import com.starterpack.member.entity.Member;
 import com.starterpack.member.entity.Member.Provider;
+import com.starterpack.member.entity.Role;
 import com.starterpack.member.repository.MemberRepository;
 import java.util.List;
 import lombok.RequiredArgsConstructor;
@@ -54,11 +55,24 @@ public class MemberService {
         });
     }
 
-    /** 활성 여부를 뒤집고 바뀐 값을 돌려준다. */
+    @Transactional
+    public void withdraw(Long userId) {
+        memberRepository.findById(userId)
+                .orElseThrow(() -> new BusinessException(ErrorCode.MEMBER_NOT_FOUND))
+                .withdraw();
+    }
+
+    /**
+     * 활성 여부를 뒤집고 바뀐 값을 돌려준다. 탈퇴한 회원은 되살리지 않고,
+     * 운영 계정은 끄지 않는다(끄면 관리자 화면에 다시 들어올 수 없다).
+     */
     @Transactional
     public boolean toggleActive(Long userId) {
         Member member = memberRepository.findById(userId)
                 .orElseThrow(() -> new BusinessException(ErrorCode.MEMBER_NOT_FOUND));
+        if (member.isWithdrawn() || member.getRole() == Role.ADMIN) {
+            return member.getIsActive();
+        }
 
         member.setIsActive(!member.getIsActive());
         return member.getIsActive();

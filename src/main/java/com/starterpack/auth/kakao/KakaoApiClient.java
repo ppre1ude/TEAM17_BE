@@ -16,7 +16,7 @@ import org.springframework.util.MultiValueMap;
 import org.springframework.web.client.ResourceAccessException;
 import org.springframework.web.client.RestClient;
 
-/** 카카오에 인가 코드로 토큰을 받고, 토큰으로 회원 정보를 받는다. */
+/** 카카오에 인가 코드로 토큰을 받고, 토큰으로 회원 정보를 받고, 탈퇴 때 연결을 끊는다. */
 @Component
 public class KakaoApiClient {
 
@@ -26,31 +26,37 @@ public class KakaoApiClient {
     private final RestClient restClient;
     private final String clientId;
     private final String clientSecret;
+    private final String adminKey;
     private final String redirectUri;
     private final String tokenUri;
     private final String userInfoUri;
+    private final String unlinkUri;
 
     @Autowired
     public KakaoApiClient(
             @Value("${kakao.client-id}") String clientId,
             @Value("${kakao.client-secret}") String clientSecret,
+            @Value("${kakao.admin-key}") String adminKey,
             @Value("${kakao.redirect-uri}") String redirectUri,
             @Value("${kakao.token-uri}") String tokenUri,
-            @Value("${kakao.user-info-uri}") String userInfoUri
+            @Value("${kakao.user-info-uri}") String userInfoUri,
+            @Value("${kakao.unlink-uri}") String unlinkUri
     ) {
         this(RestClient.builder().requestFactory(timeoutFactory()),
-                clientId, clientSecret, redirectUri, tokenUri, userInfoUri);
+                clientId, clientSecret, adminKey, redirectUri, tokenUri, userInfoUri, unlinkUri);
     }
 
     /** 테스트가 가짜 서버를 물린 builder 를 넘길 수 있게 열어 둔다. */
-    public KakaoApiClient(RestClient.Builder builder, String clientId, String clientSecret, String redirectUri,
-            String tokenUri, String userInfoUri) {
+    public KakaoApiClient(RestClient.Builder builder, String clientId, String clientSecret, String adminKey,
+            String redirectUri, String tokenUri, String userInfoUri, String unlinkUri) {
         this.restClient = builder.build();
         this.clientId = clientId;
         this.clientSecret = clientSecret;
+        this.adminKey = adminKey;
         this.redirectUri = redirectUri;
         this.tokenUri = tokenUri;
         this.userInfoUri = userInfoUri;
+        this.unlinkUri = unlinkUri;
     }
 
     private static SimpleClientHttpRequestFactory timeoutFactory() {
@@ -85,6 +91,17 @@ public class KakaoApiClient {
             throw new KakaoAuthException("카카오 회원 정보 조회 실패: 응답에 회원 번호가 없음");
         }
         return userInfo;
+    }
+
+    /** 회원 탈퇴 때 카카오 쪽 연결을 끊는다. 관리자 키로 카카오 회원 번호를 지정한다. */
+    public void unlink(String providerId) {
+        MultiValueMap<String, String> form = new LinkedMultiValueMap<>();
+        form.add("target_id_type", "user_id");
+        form.add("target_id", providerId);
+
+        exchange(restClient.post().uri(unlinkUri)
+                .header("Authorization", "KakaoAK " + adminKey)
+                .contentType(MediaType.APPLICATION_FORM_URLENCODED).body(form), String.class);
     }
 
     private <T> T exchange(RestClient.RequestHeadersSpec<?> request, Class<T> type) {

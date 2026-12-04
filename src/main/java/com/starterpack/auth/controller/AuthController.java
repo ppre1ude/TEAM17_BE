@@ -26,6 +26,7 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.security.web.csrf.CsrfToken;
 import org.springframework.security.web.csrf.CsrfTokenRepository;
 import org.springframework.web.bind.annotation.CookieValue;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
@@ -85,9 +86,17 @@ public class AuthController {
     @PostMapping("/logout")
     @Operation(summary = "로그아웃", description = "토큰 쿠키 둘을 지웁니다. 로그인하지 않았어도 됩니다.")
     public ResponseEntity<Void> logout(HttpServletResponse response) {
-        addCookie(response, authCookies.clearAccess());
-        addCookie(response, authCookies.clearRefresh());
+        clearCookies(response);
         return ResponseEntity.ok().build();
+    }
+
+    @DeleteMapping("/me")
+    @Operation(summary = "회원 탈퇴", description = "회원을 비활성으로 두고 이메일·비밀번호·프로필 사진을 지웁니다. 올린 글은 남습니다.")
+    @SecurityRequirement(name = "CookieAuthentication")
+    public ResponseEntity<Void> withdraw(@Login Member member, HttpServletResponse response) {
+        authService.withdraw(member);
+        clearCookies(response);
+        return ResponseEntity.noContent().build();
     }
 
     @GetMapping("/me")
@@ -154,6 +163,11 @@ public class AuthController {
     private void issueCookies(HttpServletResponse response, Member member) {
         addCookie(response, authCookies.access(jwtTokenUtil.createAccessToken(member.getUserId(), member.getRole())));
         addCookie(response, authCookies.refresh(jwtTokenUtil.createRefreshToken(member.getUserId())));
+    }
+
+    private void clearCookies(HttpServletResponse response) {
+        addCookie(response, authCookies.clearAccess());
+        addCookie(response, authCookies.clearRefresh());
     }
 
     private static void addCookie(HttpServletResponse response, ResponseCookie cookie) {

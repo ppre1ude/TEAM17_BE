@@ -1,5 +1,6 @@
 package com.starterpack.member.service;
 
+import com.starterpack.member.entity.Member;
 import com.starterpack.member.repository.MemberRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
@@ -53,10 +54,11 @@ public class NicknameService {
 
     /**
      * 바라는 닉네임이 쓰이지 않으면 그대로, 쓰이면 뒤에 2부터 숫자를 붙인다.
-     * 비어 있으면 임의 닉네임이다. 50자를 넘지 않게 자른다.
+     * 비어 있거나 탈퇴한 회원의 닉네임 모양이면 임의 닉네임이다(그 이름은 탈퇴할 회원의 자리다).
+     * 50자를 넘지 않게 자른다.
      */
     public String uniqueFrom(String base) {
-        if (base == null || base.isBlank()) {
+        if (base == null || base.isBlank() || base.strip().startsWith(Member.WITHDRAWN_NICKNAME_PREFIX)) {
             return generateUniqueNickname();
         }
 

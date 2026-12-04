@@ -25,11 +25,12 @@ class KakaoApiClientTest {
 
     private static final String TOKEN_URI = "https://kauth.example.test/oauth/token";
     private static final String USER_INFO_URI = "https://kapi.example.test/v2/user/me";
+    private static final String UNLINK_URI = "https://kapi.example.test/v1/user/unlink";
 
     private final RestClient.Builder builder = RestClient.builder();
     private final MockRestServiceServer server = MockRestServiceServer.bindTo(builder).build();
     private final KakaoApiClient client = new KakaoApiClient(builder, "test-client-id", "test-client-secret",
-            "http://localhost:8080/api/auth/kakao/callback", TOKEN_URI, USER_INFO_URI);
+            "test-admin-key", "http://localhost:8080/api/auth/kakao/callback", TOKEN_URI, USER_INFO_URI, UNLINK_URI);
 
     @Test
     void 토큰_요청에_client_secret과_redirect_uri를_담는다() {
@@ -89,5 +90,27 @@ class KakaoApiClientTest {
         server.expect(requestTo(TOKEN_URI)).andRespond(withSuccess("{}", MediaType.APPLICATION_JSON));
 
         assertThatThrownBy(() -> client.fetchAccessToken("code-1")).isInstanceOf(KakaoAuthException.class);
+    }
+
+    @Test
+    void 연결_끊기는_관리자_키와_회원_번호로_부른다() {
+        MultiValueMap<String, String> form = new LinkedMultiValueMap<>();
+        form.add("target_id_type", "user_id");
+        form.add("target_id", "12345");
+        server.expect(requestTo(UNLINK_URI)).andExpect(method(HttpMethod.POST))
+                .andExpect(header("Authorization", "KakaoAK test-admin-key"))
+                .andExpect(content().formData(form))
+                .andRespond(withSuccess("{\"id\": 12345}", MediaType.APPLICATION_JSON));
+
+        client.unlink("12345");
+
+        server.verify();
+    }
+
+    @Test
+    void 연결_끊기를_카카오가_거절하면_KakaoAuthException() {
+        server.expect(requestTo(UNLINK_URI)).andRespond(withStatus(HttpStatus.UNAUTHORIZED));
+
+        assertThatThrownBy(() -> client.unlink("12345")).isInstanceOf(KakaoAuthException.class);
     }
 }

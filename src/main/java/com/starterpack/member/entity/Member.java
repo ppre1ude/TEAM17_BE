@@ -23,6 +23,9 @@ import org.hibernate.type.SqlTypes;
 @Table(name = "member")
 public class Member {
 
+    /** 탈퇴한 회원의 닉네임 칸은 이 뒤에 회원 번호를 붙인 값이다. 가입 닉네임 규칙(한글·영문·숫자)으로는 만들 수 없다. */
+    public static final String WITHDRAWN_NICKNAME_PREFIX = "withdrawn-";
+
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     @Column(name = "user_id")
@@ -58,6 +61,10 @@ public class Member {
     @Column(name = "is_active", nullable = false)
     private Boolean isActive = true;
 
+    /** 탈퇴한 때. 관리자가 비활성화한 회원과 가린다(그쪽은 NULL). */
+    @Column(name = "withdrawn_at")
+    private LocalDateTime withdrawnAt;
+
     @CreationTimestamp
     @Column(name = "created_at", nullable = false, updatable = false)
     private LocalDateTime createdAt;
@@ -82,6 +89,31 @@ public class Member {
         Member member = new Member(email, password, nickname, provider, providerId);
         member.setRole(Role.USER);
         return member;
+    }
+
+    /** 탈퇴: 비활성으로 두고 사람을 알아볼 칸을 지운다. 글은 남는다. */
+    public void withdraw() {
+        this.isActive = false;
+        this.withdrawnAt = LocalDateTime.now();
+        this.email = null;
+        this.password = null;
+        this.providerId = null;
+        this.profileImageUrl = null;
+        this.nickname = WITHDRAWN_NICKNAME_PREFIX + userId;
+    }
+
+    public boolean isWithdrawn() {
+        return withdrawnAt != null;
+    }
+
+    /** 글의 작성자 이름. 응답은 닉네임 대신 이것을 쓴다. */
+    public String displayName() {
+        return isWithdrawn() ? "탈퇴한 회원" : nickname;
+    }
+
+    /** 글의 작성자 프로필 사진. 탈퇴했거나 없으면 빈 값이다. */
+    public String displayProfileImageUrl() {
+        return isWithdrawn() || profileImageUrl == null ? "" : profileImageUrl;
     }
 
     public enum Provider {

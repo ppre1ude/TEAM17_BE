@@ -11,6 +11,7 @@ create table member (
     profile_image_url varchar(500),
     role              varchar(20)  not null,
     is_active         bit(1)       not null,
+    withdrawn_at      datetime(6),
     created_at        datetime(6)  not null,
     updated_at        datetime(6)  not null,
     primary key (user_id),
