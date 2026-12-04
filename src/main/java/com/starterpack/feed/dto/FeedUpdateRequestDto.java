@@ -1,23 +1,18 @@
 package com.starterpack.feed.dto;
 
-import com.starterpack.hashtag.validator.HashtagCheck;
 import jakarta.validation.constraints.NotBlank;
-import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
-import java.util.List;
 
+/** 후기 고치기의 본문. 팩은 바꾸지 않는다. imageUrl 을 보내지 않으면 사진은 그대로다. */
 public record FeedUpdateRequestDto(
-        @Size(max = 2000, message = "피드 설명은 2000자까지 입니다.")
+        @NotBlank(message = "후기 내용을 적어 주세요.")
+        @Size(max = 500, message = "후기는 500자까지 적을 수 있습니다.")
         String description,
 
-        @Size(max = 500, message= "이미지 링크는 500자까지 입니다.")
-        String imageUrl,
-
-        @NotNull(message = "취미 카테고리는 필수입니다.")
-        Long categoryId,
-
-        @Size(max = 10, message = "해쉬태그는 최대 10개까지 가능합니다.")
-        @HashtagCheck
-        List<String> hashtagNames
+        @Size(max = 500, message = "사진 주소가 올바르지 않습니다.")
+        String imageUrl
 ) {
+    public FeedUpdateRequestDto {
+        description = description == null ? null : description.trim();
+    }
 }

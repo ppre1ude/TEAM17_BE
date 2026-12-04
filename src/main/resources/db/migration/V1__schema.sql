@@ -128,30 +128,17 @@ create table pack_comment_like (
 ) engine = InnoDB default charset = utf8mb4;
 
 create table feed (
-    id             bigint       not null auto_increment,
-    member_id      bigint       not null,
-    category_id    bigint       not null,
-    description    varchar(2000),
-    image_url      varchar(500) not null,
-    like_count     bigint       not null,
-    bookmark_count bigint       not null,
-    comment_count  bigint       not null,
-    created_at     datetime(6)  not null,
-    updated_at     datetime(6)  not null,
+    id          bigint       not null auto_increment,
+    member_id   bigint       not null,
+    pack_id     bigint       not null,
+    description varchar(500) not null,
+    image_url   varchar(500),
+    like_count  bigint       not null,
+    created_at  datetime(6)  not null,
+    updated_at  datetime(6)  not null,
     primary key (id),
     constraint fk_feed_member foreign key (member_id) references member (user_id),
-    constraint fk_feed_category foreign key (category_id) references category (id)
-) engine = InnoDB default charset = utf8mb4;
-
-create table feed_hashtag (
-    id         bigint  not null auto_increment,
-    feed_id    bigint  not null,
-    hashtag_id bigint  not null,
-    tag_order  integer not null,
-    primary key (id),
-    constraint uk_feed_hashtag unique (feed_id, hashtag_id),
-    constraint fk_feed_hashtag_feed foreign key (feed_id) references feed (id) on delete cascade,
-    constraint fk_feed_hashtag_hashtag foreign key (hashtag_id) references hashtag (id)
+    constraint fk_feed_pack foreign key (pack_id) references pack (id)
 ) engine = InnoDB default charset = utf8mb4;
 
 create table feed_like (

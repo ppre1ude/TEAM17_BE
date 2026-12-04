@@ -76,8 +76,8 @@ public class Fixtures {
     }
 
     public Feed review(Member author, Pack pack) {
-        return feedRepository.save(Feed.builder().user(author).description("후기" + SEQ.incrementAndGet())
-                .imageUrl("review.jpg").category(pack.getCategory()).build());
+        return feedRepository.save(Feed.builder().user(author).pack(pack)
+                .description("후기" + SEQ.incrementAndGet()).build());
     }
 
     public Cookie loginCookie(Member m) {

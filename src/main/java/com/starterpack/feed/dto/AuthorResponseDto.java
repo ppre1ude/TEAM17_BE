@@ -10,8 +10,8 @@ public record AuthorResponseDto(
         public static AuthorResponseDto from(Member member){
             return new AuthorResponseDto(
                     member.getUserId(),
-                    member.getNickname(),
-                    member.getProfileImageUrl()
+                    member.displayName(),
+                    member.displayProfileImageUrl()
             );
         }
 }

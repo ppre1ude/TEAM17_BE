@@ -1,31 +1,27 @@
 package com.starterpack.feed.service;
 
-import com.starterpack.category.entity.Category;
-import com.starterpack.category.repository.CategoryRepository;
 import com.starterpack.exception.BusinessException;
 import com.starterpack.exception.ErrorCode;
 import com.starterpack.feed.dto.FeedCreateRequestDto;
 import com.starterpack.feed.dto.FeedLikeResponseDto;
 import com.starterpack.feed.dto.FeedResponseDto;
-import com.starterpack.feed.dto.InteractionStatusResponseDto;
 import com.starterpack.feed.dto.FeedUpdateRequestDto;
 import com.starterpack.feed.entity.Feed;
 import com.starterpack.feed.entity.FeedLike;
 import com.starterpack.feed.repository.FeedLikeRepository;
 import com.starterpack.feed.repository.FeedRepository;
-import com.starterpack.hashtag.dto.HashtagUpdateResult;
-import com.starterpack.hashtag.entity.Hashtag;
-import com.starterpack.hashtag.service.HashtagService;
 import com.starterpack.member.entity.Member;
 import com.starterpack.member.entity.Role;
+import com.starterpack.pack.entity.Pack;
+import com.starterpack.pack.repository.PackRepository;
+import com.starterpack.s3.service.S3Service;
 import jakarta.persistence.EntityManager;
-import java.util.Collections;
 import java.util.List;
-import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
-import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -33,82 +29,70 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 @RequiredArgsConstructor
 public class FeedService {
+
+    private static final String PHOTO_DIR = "feed";
+
     private final FeedRepository feedRepository;
-    private final CategoryRepository categoryRepository;
+    private final PackRepository packRepository;
     private final FeedLikeRepository feedLikeRepository;
     private final EntityManager entityManager;
-    private final HashtagService hashtagService;
+    private final S3Service s3Service;
 
+    /** 후기는 지워지지 않은 팩에만 쓴다. */
     @Transactional
-    public Feed addFeed(
-            Member member,
-            FeedCreateRequestDto createDto) {
-        Category category = getCategory(createDto.categoryId());
+    public FeedResponseDto addFeed(Member member, FeedCreateRequestDto createDto) {
+        Pack pack = packRepository.findActiveById(createDto.packId())
+                .orElseThrow(() -> new BusinessException(ErrorCode.PACK_NOT_FOUND));
 
-        List<Hashtag> hashtags = hashtagService.resolveHashtags(createDto.hashtagNames());
-
-        Feed feed = Feed.builder()
+        Feed feed = feedRepository.save(Feed.builder()
                 .user(member)
+                .pack(pack)
                 .description(createDto.description())
-                .imageUrl(createDto.imageUrl())
-                .category(category)
-                .hashtags(hashtags)
-                .build();
+                .imageUrl(ownPhotoOrNone(createDto.imageUrl(), member))
+                .build());
+        packRepository.incrementReviewCount(pack.getId());
 
-        hashtagService.incrementUsageCount(hashtags);
-
-        return feedRepository.save(feed);
+        return FeedResponseDto.of(feed, false);
     }
 
     @Transactional(readOnly = true)
-    public FeedResponseDto getFeed(
-            Member member,
-            Long feedId
-    ) {
+    public FeedResponseDto getFeed(Member member, Long feedId) {
         Feed feed = getFeedByIdWithDetails(feedId);
-        boolean isLiked = feedLikeRepository.existsByFeedAndMember(feed, member);
 
-        return FeedResponseDto.forMember(feed, InteractionStatusResponseDto.of(isLiked, false));
+        return FeedResponseDto.of(feed, feedLikeRepository.existsByFeedAndMember(feed, member));
     }
 
+    /** 언제나 최신순이다. 요청의 정렬은 받지 않는다. 로그인 안 했으면(member 가 null) isLiked 는 거짓이다. */
     @Transactional(readOnly = true)
-    public Page<FeedResponseDto> getAllFeeds(Member member, Pageable pageable) {
-        Page<Feed> feedPage = feedRepository.findAll(pageable);
+    public Page<FeedResponseDto> getFeeds(Member member, Long packId, Long categoryId, Long memberId,
+            Pageable pageable) {
+        Page<Feed> feedPage = feedRepository.search(packId, categoryId, memberId,
+                PageRequest.of(pageable.getPageNumber(), pageable.getPageSize()));
 
-        if (member == null) { //비로그인
-            return feedPage.map(FeedResponseDto::forAnonymous);
-        } else { //로그인
-            Map<Long, InteractionStatusResponseDto> statusMap = getFeedInteractionStatusMap(member, feedPage.getContent());
+        List<Long> feedIds = feedPage.getContent().stream().map(Feed::getId).toList();
+        Set<Long> likedFeedIds = member == null || feedIds.isEmpty()
+                ? Set.of()
+                : feedLikeRepository.findFeedIdsByMemberAndFeedIds(member, feedIds);
 
-            return feedPage.map(feed -> {
-                InteractionStatusResponseDto statusDto = statusMap.getOrDefault(feed.getId(), InteractionStatusResponseDto.anonymousStatus());
-                return FeedResponseDto.forMember(feed, statusDto);
-            });
-        }
+        return feedPage.map(feed -> FeedResponseDto.of(feed, likedFeedIds.contains(feed.getId())));
     }
 
     @Transactional
-    public void updateFeed(
-            Long feedId,
-            Member member,
-            FeedUpdateRequestDto updateDto
-    ){
+    public void updateFeed(Long feedId, Member member, FeedUpdateRequestDto updateDto) {
         Feed feed = getFeedByIdWithDetails(feedId);
 
         feed.validateOwner(member);
 
-        Category category = getCategory(updateDto.categoryId());
+        String oldImageUrl = feed.getImageUrl();
+        String imageUrl = updateDto.imageUrl() == null
+                ? oldImageUrl
+                : ownPhotoOrNone(updateDto.imageUrl(), feed.getUser());
 
-        feed.update(updateDto.description(),
-                updateDto.imageUrl(),
-                category);
+        feed.update(updateDto.description(), imageUrl);
 
-        List<Hashtag> hashtags = hashtagService.resolveHashtags(updateDto.hashtagNames());
-
-        HashtagUpdateResult result = feed.updateHashtag(hashtags);
-
-        hashtagService.incrementUsageCount(result.added());
-        hashtagService.decrementUsageCount(result.removed());
+        if (oldImageUrl != null && !oldImageUrl.equals(imageUrl)) {
+            deletePhoto(oldImageUrl);
+        }
     }
 
     @Transactional
@@ -120,10 +104,12 @@ public class FeedService {
             feed.validateOwner(member);
         }
 
-        List<Hashtag> hashtags = feed.getHashtags();
-        hashtagService.decrementUsageCount(hashtags);
-
         feedRepository.delete(feed);
+        packRepository.decrementReviewCount(feed.getPack().getId());
+
+        if (feed.getImageUrl() != null) {
+            deletePhoto(feed.getImageUrl());
+        }
     }
 
     @Transactional
@@ -145,15 +131,35 @@ public class FeedService {
         }
     }
 
-    private Category getCategory(Long categoryId) {
-        return categoryRepository
-                .findById(categoryId)
-                .orElseThrow(() -> new BusinessException(ErrorCode.CATEGORY_NOT_FOUND));
+    /** 그 회원의 후기 좋아요를 모두 지우고 세는 칸을 줄인다. 데모 계정을 되돌릴 때 쓴다. */
+    @Transactional
+    public void clearLikes(Member member) {
+        feedRepository.decrementLikeCountOfLikedBy(member);
+        feedLikeRepository.deleteAllByMember(member);
     }
 
     @Transactional(readOnly = true)
     public Page<Feed> getFeedsForAdmin(Pageable pageable) {
         return feedRepository.findAll(pageable);
+    }
+
+    /**
+     * 후기에는 작성자가 올린 사진만 넣는다. 남의 사진 주소를 넣고 후기를 지워서 남의 파일을 지우는 것을 막는다.
+     * 사진이 없으면 null 로 저장한다.
+     */
+    private String ownPhotoOrNone(String imageUrl, Member author) {
+        if (imageUrl.isEmpty()) {
+            return null;
+        }
+        if (!s3Service.isOwnFileUrl(imageUrl, PHOTO_DIR, author.getUserId())) {
+            throw new BusinessException(ErrorCode.INVALID_INPUT_VALUE, "사진 주소가 올바르지 않습니다.");
+        }
+        return imageUrl;
+    }
+
+    // ponytail: 커밋 전에 파일을 지운다. 커밋이 실패하면 행이 없는 파일을 가리킨다. 문제가 되면 커밋 뒤로 옮긴다.
+    private void deletePhoto(String fileUrl) {
+        s3Service.deleteByFileUrl(fileUrl);
     }
 
     private Feed getFeedByIdWithDetails(Long feedId) {
@@ -165,24 +171,4 @@ public class FeedService {
         return feedRepository.findById(feedId)
                 .orElseThrow(() -> new BusinessException(ErrorCode.FEED_NOT_FOUND));
     }
-
-    private Map<Long, InteractionStatusResponseDto> getFeedInteractionStatusMap(Member member, List<Feed> feeds) {
-        if (feeds.isEmpty()) {
-            return Collections.emptyMap();
-        }
-
-        List<Long> feedIds = feeds.stream().map(Feed::getId).toList();
-
-        Set<Long> likedFeedIds = feedLikeRepository.findFeedIdsByMemberAndFeedIds(member, feedIds);
-
-        return feeds.stream()
-                .collect(Collectors.toMap(
-                        Feed::getId,
-                        feed -> InteractionStatusResponseDto.of(
-                                likedFeedIds.contains(feed.getId()),
-                                false
-                        )
-                ));
-    }
-
 }
