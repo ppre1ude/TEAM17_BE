@@ -35,8 +35,9 @@ public class Fixtures {
         return member(nickname, Role.USER);
     }
 
+    /** 처음 데이터의 운영 계정(회원 1번, 닉네임 "장비빨"). */
     public Member admin() {
-        return member("관리자" + SEQ.incrementAndGet(), Role.ADMIN);
+        return memberRepository.findById(1L).orElseThrow();
     }
 
     private Member member(String nickname, Role role) {
@@ -46,11 +47,9 @@ public class Fixtures {
         return memberRepository.save(m);
     }
 
-    /** 데모 계정: 닉네임 "데모 계정", 이메일과 비밀번호 없음. */
+    /** 처음 데이터의 데모 계정(회원 2번): 닉네임 "데모 계정", 이메일과 비밀번호 없음. */
     public Member demo() {
-        Member m = new Member(null, null, "데모 계정", Member.Provider.DEMO, null);
-        m.setRole(Role.USER);
-        return memberRepository.save(m);
+        return memberRepository.findFirstByProvider(Member.Provider.DEMO).orElseThrow();
     }
 
     public Category category() {

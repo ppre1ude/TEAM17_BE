@@ -1,5 +1,6 @@
 package com.starterpack.feed.repository;
 
+import java.util.List;
 import com.starterpack.feed.entity.Feed;
 import com.starterpack.member.entity.Member;
 import java.util.Optional;
@@ -62,4 +63,6 @@ public interface FeedRepository extends JpaRepository<Feed, Long> {
         WHERE f.id IN (SELECT l.feed.id FROM FeedLike l WHERE l.member = :member)
     """)
     void decrementLikeCountOfLikedBy(@Param("member") Member member);
+
+    List<Feed> findAllByUser(Member user);
 }

@@ -1,5 +1,6 @@
 package com.starterpack.pack.repository;
 
+import com.starterpack.member.entity.Member;
 import com.starterpack.pack.entity.Pack;
 import java.util.List;
 import java.util.Optional;
@@ -82,4 +83,24 @@ public interface PackRepository extends JpaRepository<Pack, Long> {
     @Modifying
     @Query("UPDATE Pack p SET p.reviewCount = CASE WHEN p.reviewCount > 0 THEN p.reviewCount - 1 ELSE 0 END WHERE p.id = :id")
     void decrementReviewCount(@Param("id") Long id);
+
+    List<Pack> findAllByMemberAndDeletedAtIsNull(Member member);
+
+    /** 그 회원이 좋아요를 누른 팩마다 세는 칸을 하나 줄인다. 좋아요 행을 지우기 전에 부른다. */
+    @Modifying(flushAutomatically = true, clearAutomatically = true)
+    @Query("""
+        UPDATE Pack p
+        SET p.packLikeCount = CASE WHEN p.packLikeCount > 0 THEN p.packLikeCount - 1 ELSE 0 END
+        WHERE p.id IN (SELECT l.pack.id FROM PackLike l WHERE l.member = :member)
+    """)
+    void decrementLikeCountOfLikedBy(@Param("member") Member member);
+
+    /** 그 회원이 저장한 팩마다 세는 칸을 하나 줄인다. 저장 행을 지우기 전에 부른다. */
+    @Modifying(flushAutomatically = true, clearAutomatically = true)
+    @Query("""
+        UPDATE Pack p
+        SET p.packBookmarkCount = CASE WHEN p.packBookmarkCount > 0 THEN p.packBookmarkCount - 1 ELSE 0 END
+        WHERE p.id IN (SELECT b.pack.id FROM PackBookmark b WHERE b.member = :member)
+    """)
+    void decrementBookmarkCountOfBookmarkedBy(@Param("member") Member member);
 }

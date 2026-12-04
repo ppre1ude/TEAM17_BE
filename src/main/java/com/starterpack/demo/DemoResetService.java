@@ -1,0 +1,55 @@
+package com.starterpack.demo;
+
+import com.starterpack.feed.entity.Feed;
+import com.starterpack.feed.repository.FeedRepository;
+import com.starterpack.feed.service.FeedService;
+import com.starterpack.member.entity.Member;
+import com.starterpack.member.repository.MemberRepository;
+import com.starterpack.pack.entity.Pack;
+import com.starterpack.pack.entity.PackComment;
+import com.starterpack.pack.repository.PackCommentRepository;
+import com.starterpack.pack.repository.PackRepository;
+import com.starterpack.pack.service.PackCommentService;
+import com.starterpack.pack.service.PackService;
+import java.util.List;
+import lombok.RequiredArgsConstructor;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+/**
+ * 데모 계정이 만든 것을 지워 처음 상태로 되돌린다. 방문자가 같은 계정을 같이 쓰기 때문이다.
+ * 팩·후기·댓글은 사용자가 직접 지울 때와 같은 서비스 메서드로 지워서 세는 칸과 사진 파일이 같이 정리된다.
+ */
+@Service
+@RequiredArgsConstructor
+public class DemoResetService {
+
+    private final MemberRepository memberRepository;
+    private final PackRepository packRepository;
+    private final FeedRepository feedRepository;
+    private final PackCommentRepository packCommentRepository;
+    private final PackService packService;
+    private final FeedService feedService;
+    private final PackCommentService packCommentService;
+
+    @Transactional
+    public void reset() {
+        Member demo = memberRepository.findFirstByProvider(Member.Provider.DEMO).orElse(null);
+        if (demo == null) {
+            return;
+        }
+        // 지우는 메서드가 영속성 컨텍스트를 비우기도 해서, 먼저 번호만 뽑아 둔다.
+        List<Long> packIds = packRepository.findAllByMemberAndDeletedAtIsNull(demo).stream().map(Pack::getId).toList();
+        List<Long> feedIds = feedRepository.findAllByUser(demo).stream().map(Feed::getId).toList();
+        List<Long> commentIds = packCommentRepository.findAllByAuthorAndDeletedFalse(demo).stream()
+                .map(PackComment::getId).toList();
+
+        packIds.forEach(id -> packService.delete(id, demo));
+        feedIds.forEach(id -> feedService.deleteFeed(id, demo));
+        commentIds.forEach(id -> packCommentService.deleteComment(id, demo));
+
+        packService.clearInteractions(demo);
+        feedService.clearLikes(demo);
+        packCommentService.clearLikes(demo);
+    }
+}

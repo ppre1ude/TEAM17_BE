@@ -124,13 +124,14 @@ class KakaoLoginTest extends IntegrationTest {
     void 다시_온_카카오_회원은_같은_회원이다() throws Exception {
         kakaoKnows("c1", 1001, "민수");
         kakaoKnows("c2", 1001, "이름바꿈");
+        long before = memberRepository.count();
 
         login("c1").andExpect(status().isFound());
         Long first = kakaoMember(1001).getUserId();
         login("c2").andExpect(status().isFound());
 
         assertThat(kakaoMember(1001).getUserId()).isEqualTo(first);
-        assertThat(memberRepository.count()).isEqualTo(1);
+        assertThat(memberRepository.count()).isEqualTo(before + 1);
     }
 
     @Test

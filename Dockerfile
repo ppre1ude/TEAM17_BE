@@ -42,6 +42,9 @@ RUN chown -R appuser:appuser /app
 # 사용자 전환
 USER appuser
 
+# 운영 프로필이 기본이다. 변수가 빠져도 Swagger 가 열린 기본 프로필로 뜨지 않는다. SPRING_PROFILES_ACTIVE 로 바꿀 수 있다.
+ENV SPRING_PROFILES_ACTIVE=prod
+
 # 포트 노출
 EXPOSE 8080
 
@@ -49,7 +52,7 @@ EXPOSE 8080
 HEALTHCHECK --interval=30s --timeout=3s --start-period=60s --retries=3 \
     CMD curl -f http://localhost:8080/actuator/health || exit 1
 
-# 애플리케이션 실행 (Railway 호환 - 메모리 최적화)
+# 애플리케이션 실행 (Railway 호환 - 메모리 최적화). 프로필은 위의 SPRING_PROFILES_ACTIVE 를 따른다.
 ENTRYPOINT ["java", \
     "-Xmx384m", \
     "-Xms128m", \
@@ -63,5 +66,4 @@ ENTRYPOINT ["java", \
     "-XX:+TieredCompilation", \
     "-XX:TieredStopAtLevel=1", \
     "-Djava.security.egd=file:/dev/./urandom", \
-    "-Dspring.profiles.active=prod", \
     "-jar","app.jar"]

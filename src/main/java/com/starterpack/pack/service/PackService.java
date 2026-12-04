@@ -225,4 +225,13 @@ public class PackService {
                     .toList();
         }
     }
+
+    /** 그 회원의 팩 좋아요와 저장을 모두 지우고 세는 칸을 줄인다(지워진 팩의 것도 지운다). 데모 계정을 되돌릴 때 쓴다. */
+    @Transactional
+    public void clearInteractions(Member member) {
+        packRepository.decrementLikeCountOfLikedBy(member);
+        packLikeRepository.deleteAllByMember(member);
+        packRepository.decrementBookmarkCountOfBookmarkedBy(member);
+        packBookmarkRepository.deleteAllByMember(member);
+    }
 }
