@@ -4,6 +4,7 @@ import com.starterpack.auth.login.Login;
 import com.starterpack.member.entity.Member;
 import com.starterpack.pack.dto.PackBookmarkResponseDto;
 import com.starterpack.pack.dto.PackCommentAddRequestDto;
+import com.starterpack.pack.dto.PackCommentLikeResponseDto;
 import com.starterpack.pack.dto.PackCommentResponseDto;
 import com.starterpack.pack.dto.PackCommentUpdateRequestDto;
 import com.starterpack.pack.dto.PackCreateRequestDto;
@@ -140,9 +141,10 @@ public class PackController {
             description = "지정된 팩의 댓글 목록을 페이지로 조회합니다. 기본 정렬은 생성일 오름차순(오래된순)입니다. 소프트 삭제된 댓글은 '삭제된 댓글입니다' 형태로 노출됩니다.")
     public ResponseEntity<Page<PackCommentResponseDto>> getComments(
             @PathVariable Long packId,
+            @Login(required = false) Member member,
             @PageableDefault(size = 20, sort = "createdAt", direction = Sort.Direction.ASC) Pageable pageable
     ) {
-        Page<PackCommentResponseDto> page = packCommentService.getComments(packId, pageable);
+        Page<PackCommentResponseDto> page = packCommentService.getComments(packId, member, pageable);
         return ResponseEntity.ok(page);
     }
 
@@ -172,6 +174,16 @@ public class PackController {
     ) {
         PackCommentResponseDto responseDto = packCommentService.updateComment(commentId, member, requestDto);
         return ResponseEntity.ok(responseDto);
+    }
+
+    @PostMapping("/comments/{commentId}/like")
+    @Operation(summary = "댓글 좋아요 토글", description = "댓글의 좋아요를 추가하거나 취소합니다.")
+    @SecurityRequirement(name = "cookieAuth")
+    public ResponseEntity<PackCommentLikeResponseDto> toggleCommentLike(
+            @PathVariable Long commentId,
+            @Login Member member
+    ) {
+        return ResponseEntity.ok(packCommentService.toggleLike(commentId, member));
     }
 
     @PostMapping("/packs/{id}/bookmark")

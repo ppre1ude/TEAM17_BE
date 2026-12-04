@@ -46,6 +46,9 @@ public class PackComment {
     @Column(name = "depth", nullable = false)
     private int depth;
 
+    @Column(name = "like_count", nullable = false)
+    private int likeCount;
+
     @Column(name = "is_deleted", nullable = false)
     private boolean deleted;
 

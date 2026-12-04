@@ -44,6 +44,8 @@ public interface PackRepository extends JpaRepository<Pack, Long> {
     """)
     Optional<Pack> findActiveById(@Param("id") Long id);
 
+    boolean existsByIdAndDeletedAtIsNull(Long id);
+
     @Modifying
     @Query("UPDATE Pack p SET p.packLikeCount = p.packLikeCount + 1 WHERE p.id = :id")
     void incrementLikeCount(@Param("id") Long id);

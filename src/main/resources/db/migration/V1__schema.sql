@@ -105,6 +105,7 @@ create table pack_comment (
     parent_id  bigint,
     content    varchar(500) not null,
     depth      integer      not null,
+    like_count integer      not null,
     is_deleted bit(1)       not null,
     deleted_at datetime(6),
     created_at datetime(6)  not null,
@@ -113,6 +114,17 @@ create table pack_comment (
     constraint fk_pack_comment_pack foreign key (pack_id) references pack (id) on delete cascade,
     constraint fk_pack_comment_author foreign key (author_id) references member (user_id),
     constraint fk_pack_comment_parent foreign key (parent_id) references pack_comment (id) on delete cascade
+) engine = InnoDB default charset = utf8mb4;
+
+create table pack_comment_like (
+    id         bigint      not null auto_increment,
+    comment_id bigint      not null,
+    member_id  bigint      not null,
+    created_at datetime(6) not null,
+    primary key (id),
+    constraint uk_pack_comment_like_member unique (comment_id, member_id),
+    constraint fk_pack_comment_like_comment foreign key (comment_id) references pack_comment (id) on delete cascade,
+    constraint fk_pack_comment_like_member foreign key (member_id) references member (user_id)
 ) engine = InnoDB default charset = utf8mb4;
 
 create table feed (
