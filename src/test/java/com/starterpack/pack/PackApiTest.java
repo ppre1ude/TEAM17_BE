@@ -18,6 +18,7 @@ import com.starterpack.member.entity.Member;
 import com.starterpack.pack.entity.Pack;
 import com.starterpack.support.ContractAssert;
 import com.starterpack.support.IntegrationTest;
+import com.starterpack.pack.repository.PackRepository;
 import jakarta.persistence.EntityManager;
 import jakarta.servlet.http.Cookie;
 import java.time.LocalDateTime;
@@ -47,6 +48,7 @@ class PackApiTest extends IntegrationTest {
     @Autowired ObjectMapper json;
     @Autowired EntityManager em;
     @Autowired JdbcTemplate jdbc;
+    @Autowired PackRepository packRepository;
 
     private MockHttpServletRequestBuilder as(Member member, MockHttpServletRequestBuilder request) {
         return request.cookie(fx.loginCookie(member), new Cookie("XSRF-TOKEN", "t")).header("X-XSRF-TOKEN", "t");
@@ -414,5 +416,19 @@ class PackApiTest extends IntegrationTest {
         mvc.perform(as(fx.demo(), delete(PACK, id))).andExpect(status().isForbidden());
 
         assertThat(row(id).get("deleted_at")).isNull();
+    }
+
+    @Test
+    void 좋아요와_저장_수는_0_아래로_내려가지_않는다() {
+        Pack pack = fx.pack(fx.member("글쓴이"));
+
+        packRepository.decrementLikeCount(pack.getId());
+        packRepository.decrementPackBookmarkCount(pack.getId());
+        em.flush();
+
+        assertThat(jdbc.queryForObject("select like_count from pack where id = ?", Integer.class, pack.getId()))
+                .isZero();
+        assertThat(jdbc.queryForObject("select bookmark_count from pack where id = ?", Integer.class, pack.getId()))
+                .isZero();
     }
 }

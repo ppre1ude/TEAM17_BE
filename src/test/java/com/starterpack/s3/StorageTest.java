@@ -181,4 +181,15 @@ class StorageTest extends IntegrationTest {
         assertThatCode(() -> s3Service.deleteByFileUrl("/api/files/feed/7-" + UUID + ".png"))
                 .doesNotThrowAnyException();
     }
+
+    @Test
+    void 한_번에_열_장까지만_올릴_주소를_준다() throws Exception {
+        Member member = fx.member("올리는회원");
+        String one = "{\"fileName\":\"a.jpg\",\"contentType\":\"image/jpeg\"}";
+
+        presign(member, "packs", "{\"files\":[" + (one + ",").repeat(9) + one + "]}").andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(10));
+        presign(member, "packs", "{\"files\":[" + (one + ",").repeat(10) + one + "]}")
+                .andExpect(status().isBadRequest());
+    }
 }

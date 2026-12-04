@@ -24,7 +24,6 @@ import java.util.Map;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
-import org.springframework.data.domain.Sort;
 import org.springframework.data.web.PageableDefault;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -142,7 +141,7 @@ public class PackController {
     public ResponseEntity<Page<PackCommentResponseDto>> getComments(
             @PathVariable Long packId,
             @Login(required = false) Member member,
-            @PageableDefault(size = 20, sort = "createdAt", direction = Sort.Direction.ASC) Pageable pageable
+            @PageableDefault(size = 20) Pageable pageable
     ) {
         Page<PackCommentResponseDto> page = packCommentService.getComments(packId, member, pageable);
         return ResponseEntity.ok(page);

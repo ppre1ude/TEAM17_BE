@@ -240,4 +240,38 @@ class PackCommentApiTest extends IntegrationTest {
         assertThat(likeCountInDb(onlyDemo)).isZero();
         assertThat(likeRows(onlyDemo)).isZero();
     }
+
+    @Test
+    void 꺾쇠가_든_댓글은_쓴_그대로_돌아온다() throws Exception {
+        Member writer = fx.member("댓글쓴이");
+        Pack pack = fx.pack(fx.member("글쓴이"));
+
+        write(writer, pack, "a <3 b -> c").andExpect(status().isCreated())
+                .andExpect(jsonPath("$.content").value("a <3 b -> c"));
+        detach();
+
+        mvc.perform(get(COMMENTS, pack.getId())).andExpect(status().isOk())
+                .andExpect(jsonPath("$.content[0].content").value("a <3 b -> c"));
+    }
+
+    @Test
+    void 꺾쇠가_들어도_500자까지_쓸_수_있다() throws Exception {
+        write(fx.member("댓글쓴이"), fx.pack(fx.member("글쓴이")), "가".repeat(498) + "<3")
+                .andExpect(status().isCreated());
+    }
+
+    @Test
+    void 목록은_요청의_sort를_따르지_않고_먼저_쓴_순서다() throws Exception {
+        Pack pack = fx.pack(fx.member("글쓴이"));
+        Member writer = fx.member("댓글쓴이");
+        PackComment first = fx.comment(writer, pack);
+        fx.comment(writer, pack);
+        detach();
+
+        mvc.perform(get(COMMENTS, pack.getId()).queryParam("sort", "id,desc")).andExpect(status().isOk())
+                .andExpect(jsonPath("$.content[0].id").value(first.getId()));
+        mvc.perform(get(COMMENTS, pack.getId()).queryParam("sort", "nope,asc")).andExpect(status().isOk());
+        mvc.perform(get(COMMENTS, pack.getId()).queryParam("sort", "author.email,asc")).andExpect(status().isOk())
+                .andExpect(jsonPath("$.content[0].id").value(first.getId()));
+    }
 }

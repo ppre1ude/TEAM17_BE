@@ -19,7 +19,9 @@ import java.util.List;
 import java.util.Set;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -40,14 +42,14 @@ public class PackCommentService {
 
         PackComment comment;
         if (req.parentId() == null) {
-            comment = PackComment.createRoot(pack, member, sanitize(req.content()));
+            comment = PackComment.createRoot(pack, member, req.content().trim());
         } else {
             PackComment parent = packCommentRepository.findById(req.parentId())
                     .orElseThrow(() -> new BusinessException(ErrorCode.BAD_REQUEST));
             if (!parent.getPack().getId().equals(pack.getId())) {
                 throw new BusinessException(ErrorCode.BAD_REQUEST);
             }
-            comment = PackComment.createReply(pack, member, sanitize(req.content()), parent);
+            comment = PackComment.createReply(pack, member, req.content().trim(), parent);
         }
 
         PackComment saved = packCommentRepository.save(comment);
@@ -60,7 +62,9 @@ public class PackCommentService {
         if (!packRepository.existsByIdAndDeletedAtIsNull(packId)) {
             throw new BusinessException(ErrorCode.PACK_NOT_FOUND);
         }
-        Page<PackComment> page = packCommentRepository.findByPackId(packId, pageable);
+        // 순서는 여기서 정한다. 요청의 sort 를 따르면 없는 칸은 500, 작성자의 이메일 같은 칸은 순서로 샌다.
+        Page<PackComment> page = packCommentRepository.findByPackId(packId, PageRequest.of(
+                pageable.getPageNumber(), pageable.getPageSize(), Sort.by("createdAt", "id")));
 
         List<Long> commentIds = page.getContent().stream().map(PackComment::getId).toList();
         Set<Long> likedIds = member == null || commentIds.isEmpty()
@@ -136,12 +140,5 @@ public class PackCommentService {
 
     private static boolean isAdmin(Member member) {
         return member != null && member.getRole() == Role.ADMIN;
-    }
-
-    /** 간단한 서버측 sanitize 훅 */
-    private static String sanitize(String raw) {
-        if (raw == null) return null;
-        String trimmed = raw.trim();
-        return trimmed.replaceAll("<", "&lt;").replaceAll(">", "&gt;");
     }
 }

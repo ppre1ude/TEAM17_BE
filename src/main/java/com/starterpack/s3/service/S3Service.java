@@ -45,13 +45,16 @@ public class S3Service {
     @Value("${storage.bucket}")
     private String bucket;
 
+    /** 한 번에 받을 수 있는 올릴 주소 수. 상한이 없으면 요청 하나로 주소를 수만 개 만들게 할 수 있다. */
+    private static final int MAX_FILES = 10;
+
     /** 사진마다 올릴 주소(10분)와 DB 에 저장할 주소를 준다. 요청의 파일 이름은 쓰지 않는다. */
     public List<PresignedUrlsResponseDto> generatePresignedUrls(String dirName, PresignedUrlsRequestDto requestDto,
             Long memberId) {
         if (dirName == null || !DIR.matcher(dirName).matches()) {
             throw new BusinessException(ErrorCode.INVALID_FILE_PATH);
         }
-        if (requestDto.files() == null) {
+        if (requestDto.files() == null || requestDto.files().size() > MAX_FILES) {
             throw new BusinessException(ErrorCode.BAD_REQUEST);
         }
 

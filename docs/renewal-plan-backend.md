@@ -420,7 +420,7 @@ void 나머지는_루트(String s)                                        // Rev
 @Test void 모르는_contentType은_400()            // "image/svg+xml", "text/html"
 @Test void 로그인_안_하면_401()
 @Test void 데모_계정도_올릴_주소를_받는다()
-@Test void 보기_주소로_302_이동한다()             // Location 이 storage.endpoint 로 시작, Cache-Control private, max-age=1800
+@Test void 보기_주소로_302_이동한다()             // Location 이 버킷 주소(storage.endpoint 의 호스트 앞에 버킷 이름)로 시작, Cache-Control private, max-age=1800
 @Test void 모양이_틀린_키는_404()                // /api/files/packs/x.jpg, /api/files/other/1-{uuid}.jpg, /api/files/packs/1-{uuid}.svg
 @Test void isOwnFileUrl은_남의_번호면_거짓()      // Review Focus 1
 @Test void deleteByFileUrl은_우리_주소만_지운다() // 외부 주소·빈 값 → S3Client 호출 없음

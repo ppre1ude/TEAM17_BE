@@ -51,7 +51,7 @@ public interface PackRepository extends JpaRepository<Pack, Long> {
     void incrementLikeCount(@Param("id") Long id);
 
     @Modifying
-    @Query("UPDATE Pack p SET p.packLikeCount = p.packLikeCount - 1 WHERE p.id = :id")
+    @Query("UPDATE Pack p SET p.packLikeCount = CASE WHEN p.packLikeCount > 0 THEN p.packLikeCount - 1 ELSE 0 END WHERE p.id = :id")
     void decrementLikeCount(@Param("id") Long id);
 
     @Modifying
@@ -59,7 +59,7 @@ public interface PackRepository extends JpaRepository<Pack, Long> {
     void incrementPackBookmarkCount(@Param("id") Long id);
 
     @Modifying
-    @Query("UPDATE Pack p SET p.packBookmarkCount = p.packBookmarkCount - 1 WHERE p.id = :id")
+    @Query("UPDATE Pack p SET p.packBookmarkCount = CASE WHEN p.packBookmarkCount > 0 THEN p.packBookmarkCount - 1 ELSE 0 END WHERE p.id = :id")
     void decrementPackBookmarkCount(@Param("id") Long id);
 
     @Modifying(flushAutomatically = true, clearAutomatically = true)

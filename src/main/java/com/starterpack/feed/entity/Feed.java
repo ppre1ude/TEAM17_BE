@@ -19,9 +19,12 @@ import lombok.Builder;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 import org.hibernate.annotations.CreationTimestamp;
+import org.hibernate.annotations.DynamicUpdate;
 import org.hibernate.annotations.UpdateTimestamp;
 
 /** 후기. 팩 하나에 딸린 글이다. 취미는 팩에서 읽는다. */
+// 바뀐 칸만 쓴다. 모든 칸을 쓰면, 고치는 사이 다른 요청이 올린 세는 칸(좋아요 수 등)을 읽어 둔 옛 값으로 덮는다.
+@DynamicUpdate
 @Entity
 @Table(name="feed")
 @Getter

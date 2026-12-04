@@ -16,7 +16,10 @@ import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
 import org.hibernate.annotations.BatchSize;
+import org.hibernate.annotations.DynamicUpdate;
 
+// 바뀐 칸만 쓴다. 모든 칸을 쓰면, 고치는 사이 다른 요청이 올린 세는 칸(좋아요 수 등)을 읽어 둔 옛 값으로 덮는다.
+@DynamicUpdate
 @Entity
 @Getter
 @Setter
