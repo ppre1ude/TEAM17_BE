@@ -66,7 +66,7 @@ create table pack_item (
     description varchar(1000),
     image_url   varchar(1000),
     primary key (id),
-    constraint fk_pack_item_pack foreign key (pack_id) references pack (id)
+    constraint fk_pack_item_pack foreign key (pack_id) references pack (id) on delete cascade
 ) engine = InnoDB default charset = utf8mb4;
 
 create table pack_hashtag (
@@ -76,7 +76,7 @@ create table pack_hashtag (
     tag_order  integer not null,
     primary key (id),
     constraint uk_pack_hashtag unique (pack_id, hashtag_id),
-    constraint fk_pack_hashtag_pack foreign key (pack_id) references pack (id),
+    constraint fk_pack_hashtag_pack foreign key (pack_id) references pack (id) on delete cascade,
     constraint fk_pack_hashtag_hashtag foreign key (hashtag_id) references hashtag (id)
 ) engine = InnoDB default charset = utf8mb4;
 
@@ -87,7 +87,7 @@ create table pack_like (
     created_at datetime(6) not null,
     primary key (id),
     constraint uk_pack_like_member unique (pack_id, member_id),
-    constraint fk_pack_like_pack foreign key (pack_id) references pack (id),
+    constraint fk_pack_like_pack foreign key (pack_id) references pack (id) on delete cascade,
     constraint fk_pack_like_member foreign key (member_id) references member (user_id)
 ) engine = InnoDB default charset = utf8mb4;
 
@@ -98,7 +98,7 @@ create table pack_bookmark (
     created_at datetime(6) not null,
     primary key (id),
     constraint uk_pack_bookmark_member unique (pack_id, member_id),
-    constraint fk_pack_bookmark_pack foreign key (pack_id) references pack (id),
+    constraint fk_pack_bookmark_pack foreign key (pack_id) references pack (id) on delete cascade,
     constraint fk_pack_bookmark_member foreign key (member_id) references member (user_id)
 ) engine = InnoDB default charset = utf8mb4;
 
@@ -114,9 +114,9 @@ create table pack_comment (
     created_at datetime(6)  not null,
     updated_at datetime(6)  not null,
     primary key (id),
-    constraint fk_pack_comment_pack foreign key (pack_id) references pack (id),
+    constraint fk_pack_comment_pack foreign key (pack_id) references pack (id) on delete cascade,
     constraint fk_pack_comment_author foreign key (author_id) references member (user_id),
-    constraint fk_pack_comment_parent foreign key (parent_id) references pack_comment (id)
+    constraint fk_pack_comment_parent foreign key (parent_id) references pack_comment (id) on delete cascade
 ) engine = InnoDB default charset = utf8mb4;
 
 create table feed (
@@ -142,7 +142,7 @@ create table feed_hashtag (
     tag_order  integer not null,
     primary key (id),
     constraint uk_feed_hashtag unique (feed_id, hashtag_id),
-    constraint fk_feed_hashtag_feed foreign key (feed_id) references feed (id),
+    constraint fk_feed_hashtag_feed foreign key (feed_id) references feed (id) on delete cascade,
     constraint fk_feed_hashtag_hashtag foreign key (hashtag_id) references hashtag (id)
 ) engine = InnoDB default charset = utf8mb4;
 
@@ -153,6 +153,6 @@ create table feed_like (
     created_at datetime(6) not null,
     primary key (id),
     constraint uk_feed_like_member unique (feed_id, member_id),
-    constraint fk_feed_like_feed foreign key (feed_id) references feed (id),
+    constraint fk_feed_like_feed foreign key (feed_id) references feed (id) on delete cascade,
     constraint fk_feed_like_member foreign key (member_id) references member (user_id)
 ) engine = InnoDB default charset = utf8mb4;
