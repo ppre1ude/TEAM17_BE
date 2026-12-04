@@ -9,7 +9,6 @@ import com.starterpack.pack.dto.PackCommentUpdateRequestDto;
 import com.starterpack.pack.dto.PackCreateRequestDto;
 import com.starterpack.pack.dto.PackDetailResponseDto;
 import com.starterpack.pack.dto.PackLikeResponseDto;
-import com.starterpack.pack.dto.PackUpdateRequestDto;
 import com.starterpack.pack.entity.Pack;
 import com.starterpack.pack.service.PackCommentService;
 import com.starterpack.pack.service.PackService;
@@ -78,8 +77,8 @@ public class PackController {
             @RequestBody @Valid PackCreateRequestDto req,
             @Login Member member
     ) {
-        Pack created = packService.create(req, member); // 엔티티 반환
-        PackDetailResponseDto body = PackDetailResponseDto.forAnonymous(created);
+        Pack created = packService.create(req, member);
+        PackDetailResponseDto body = packService.getPackDetail(created.getId(), member);
         return ResponseEntity
                 .created(URI.create("/api/starterPack/packs/" + body.id())) // base path 정합성
                 .body(body);
@@ -90,11 +89,11 @@ public class PackController {
     @SecurityRequirement(name = "cookieAuth")
     public ResponseEntity<PackDetailResponseDto> update(
             @PathVariable @Positive Long id,
-            @RequestBody @Valid PackUpdateRequestDto req,
+            @RequestBody @Valid PackCreateRequestDto req,
             @Login Member member
     ) {
         packService.update(id, req, member);
-        PackDetailResponseDto response = packService.getPackDetail(id, member);;
+        PackDetailResponseDto response = packService.getPackDetail(id, member);
 
         return ResponseEntity.ok(response);
 

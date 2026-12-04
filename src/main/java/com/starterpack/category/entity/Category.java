@@ -27,9 +27,6 @@ public class Category {
     @Column(nullable = false, length = 100)
     private String name;
 
-    @Column(length = 500)
-    private String src;
-
     @OneToMany(mappedBy = "category", fetch = FetchType.LAZY)
     private List<Pack> packs = new ArrayList<>();
 }

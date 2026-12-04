@@ -3,7 +3,6 @@ package com.starterpack.pack.repository;
 import com.starterpack.pack.entity.Pack;
 import java.util.List;
 import java.util.Optional;
-import org.springframework.data.jpa.repository.EntityGraph;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
@@ -11,9 +10,7 @@ import org.springframework.data.repository.query.Param;
 
 public interface PackRepository extends JpaRepository<Pack, Long> {
 
-    @Override
-    @EntityGraph(attributePaths = {"items", "category", "member"})
-    List<Pack> findAll();
+    // 지워진 팩(deletedAt)은 여기 메서드들이 걸러 낸다. 엔티티 전체에 걸지 않는 것은 후기가 지워진 팩의 취미를 읽기 때문이다.
 
     @Query("""
         select distinct p
@@ -21,9 +18,10 @@ public interface PackRepository extends JpaRepository<Pack, Long> {
         left join fetch p.items
         left join fetch p.category
         left join fetch p.member
-        where p.category.id = :categoryId
+        where p.deletedAt is null
+        order by p.createdAt desc, p.id desc
     """)
-    List<Pack> findAllByCategoryIdWithItems(@Param("categoryId") Long categoryId);
+    List<Pack> findAllActive();
 
     @Query("""
         select distinct p
@@ -31,9 +29,20 @@ public interface PackRepository extends JpaRepository<Pack, Long> {
         left join fetch p.items
         left join fetch p.category
         left join fetch p.member
-        where p.id = :id
+        where p.category.id = :categoryId and p.deletedAt is null
+        order by p.createdAt desc, p.id desc
     """)
-    Optional<Pack> findWithItemsById(@Param("id") Long id);
+    List<Pack> findAllActiveByCategoryId(@Param("categoryId") Long categoryId);
+
+    @Query("""
+        select distinct p
+        from Pack p
+        left join fetch p.items
+        left join fetch p.category
+        left join fetch p.member
+        where p.id = :id and p.deletedAt is null
+    """)
+    Optional<Pack> findActiveById(@Param("id") Long id);
 
     @Modifying
     @Query("UPDATE Pack p SET p.packLikeCount = p.packLikeCount + 1 WHERE p.id = :id")
@@ -63,4 +72,12 @@ public interface PackRepository extends JpaRepository<Pack, Long> {
         WHERE p.id = :id
     """)
     void decrementCommentCount(@Param("id") Long id);
+
+    @Modifying
+    @Query("UPDATE Pack p SET p.reviewCount = p.reviewCount + 1 WHERE p.id = :id")
+    void incrementReviewCount(@Param("id") Long id);
+
+    @Modifying
+    @Query("UPDATE Pack p SET p.reviewCount = CASE WHEN p.reviewCount > 0 THEN p.reviewCount - 1 ELSE 0 END WHERE p.id = :id")
+    void decrementReviewCount(@Param("id") Long id);
 }

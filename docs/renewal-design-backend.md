@@ -217,7 +217,7 @@ erDiagram
 | `member`              | `name`, `birth_date`, `gender`, `phone_number`, `hobby`, `bio`, `refresh_token`을 지운다. `email`은 비어 있을 수 있다 |
 | `category`            | 쓰지 않는 `src`를 지운다                                                                                            |
 | `pack`                | `price`를 지우고 `review_count`, `created_at`, `updated_at`, `deleted_at`을 더한다. 취미는 필수다                    |
-| `pack_item`           | `price`(필수)를 더하고 쓰지 않는 `description`, `image_url`을 지운다. 링크는 필수다                                   |
+| `pack_item`           | `price`(필수)를 더하고 쓰지 않는 `description`, `image_url`을 지운다. 링크는 선택이다(없으면 빈 글자로 저장한다)                                   |
 | `pack_comment`        | `like_count`를 더한다                                                                                              |
 | `pack_comment_like`   | 새 표. 댓글 좋아요                                                                                                  |
 | `feed`                | `pack_id`(필수)를 더하고 `category_id`, `bookmark_count`, `comment_count`를 지운다. 사진은 선택, 글은 필수다           |
@@ -259,7 +259,7 @@ erDiagram
 | `GET /api/auth/kakao/callback`                          | 돌아갈 주소를 설정값과 `state`로 정한다. `state`의 확인 값을 쿠키와 맞춰 본다(9.3)                                                                      |
 | `GET /api/starterPack/packs`, `GET /api/starterPack/categories/{id}/packs` | 지워진 팩을 뺀다. 응답에 `reviewCount`, `createdAt`, `updatedAt`, 품목 `price`를 더한다. 나눠 받지 않고 전부 준다 |
 | `GET /api/starterPack/packs/{id}`                       | 지워진 팩은 404                                                                                                  |
-| `POST /api/starterPack/packs`, `PATCH /api/starterPack/packs/{id}` | 품목마다 이름·링크·가격 필수. 팩 `price`는 받지 않는다                                                    |
+| `POST /api/starterPack/packs`, `PATCH /api/starterPack/packs/{id}` | 품목마다 이름·가격 필수, 링크는 선택(프론트엔드 팩 작성 설계와 같다). 팩 `price`는 받지 않는다                                                    |
 | `DELETE /api/starterPack/packs/{id}`                    | 행을 지우지 않고 `deleted_at`을 채운다                                                                            |
 | `POST /api/starterPack/packs/{id}/like`, `.../bookmark`  | 그대로                                                                                                           |
 | `GET`·`POST /api/starterPack/{packId}/comments`         | 작성자 `name`은 닉네임. `isMine`, `likeCount`, `isLiked`를 채운다                                                  |

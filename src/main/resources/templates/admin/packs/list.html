@@ -57,7 +57,7 @@
               <th>이름</th>
               <th style="width:140px;">작성자</th>
               <th style="width:100px;">품목 수</th>
-              <th style="width:120px;">가격</th>
+              <th style="width:120px;">합계</th>
               <th style="width:100px;">좋아요</th>
               <th style="width:100px;">저장</th>
               <th style="width:120px;">관리</th>
@@ -72,7 +72,7 @@
               <td th:text="${pack.name}" style="font-weight:600;">팩 이름</td>
               <td th:text="${pack.authorNickname}">작성자</td>
               <td th:text="${#lists.size(pack.items)}" style="text-align:center;">0</td>
-              <td th:text="${pack.price != null ? #numbers.formatInteger(pack.price, 0, 'COMMA') + '원' : '-'}" style="text-align:right; font-variant-numeric:tabular-nums;">0원</td>
+              <td th:text="${#numbers.formatInteger(pack.price, 1, 'COMMA') + '원'}" style="text-align:right; font-variant-numeric:tabular-nums;">0원</td>
               <td th:text="${pack.likeCount}" style="text-align:center;">0</td>
               <td th:text="${pack.bookmarkCount}" style="text-align:center;">0</td>
               <td class="actions">

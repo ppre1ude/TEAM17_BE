@@ -25,36 +25,18 @@ public class PackItem {
     @Column(nullable = false, length = 200)
     private String name;
 
-    @Column(length = 1000)
+    /** 구매 링크. 없으면 빈 글자다. */
+    @Column(nullable = false, length = 1000)
     private String linkUrl;
 
-    @Column(length = 1000)
-    private String description;
-
-    @Column(length = 1000)
-    private String imageUrl;
+    @Column(nullable = false)
+    private Integer price;
 
     @Builder
-    public PackItem(Pack pack, String name, String linkUrl, String description, String imageUrl) {
+    public PackItem(Pack pack, String name, String linkUrl, Integer price) {
         this.pack = pack;
         this.name = name;
-        this.linkUrl = linkUrl;
-        this.description = description;
-        this.imageUrl = imageUrl;
-    }
-
-    public void update(String name, String linkUrl, String description, String imageUrl) {
-        if (name != null && !name.isBlank()) {
-            this.name = name;
-        }
-        if (linkUrl != null) {
-            this.linkUrl = linkUrl;
-        }
-        if (description != null) {
-            this.description = description;
-        }
-        if (imageUrl != null) {
-            this.imageUrl = imageUrl;
-        }
+        this.linkUrl = linkUrl == null ? "" : linkUrl;
+        this.price = price;
     }
 }

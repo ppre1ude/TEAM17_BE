@@ -23,7 +23,6 @@ create table member (
 create table category (
     id   bigint       not null auto_increment,
     name varchar(100) not null,
-    src  varchar(500),
     primary key (id)
 ) engine = InnoDB default charset = utf8mb4;
 
@@ -40,26 +39,28 @@ create table hashtag (
 create table pack (
     id             bigint       not null auto_increment,
     member_id      bigint       not null,
-    category_id    bigint,
+    category_id    bigint       not null,
     name           varchar(100) not null,
-    description    tinytext,
+    description    varchar(200),
     main_image_url varchar(1000),
-    price          integer,
     like_count     integer      not null,
     bookmark_count integer      not null,
     comment_count  integer      not null,
+    review_count   integer      not null,
+    created_at     datetime(6)  not null,
+    updated_at     datetime(6)  not null,
+    deleted_at     datetime(6),
     primary key (id),
     constraint fk_pack_member foreign key (member_id) references member (user_id),
     constraint fk_pack_category foreign key (category_id) references category (id)
 ) engine = InnoDB default charset = utf8mb4;
 
 create table pack_item (
-    id          bigint       not null auto_increment,
-    pack_id     bigint       not null,
-    name        varchar(200) not null,
-    link_url    varchar(1000),
-    description varchar(1000),
-    image_url   varchar(1000),
+    id          bigint        not null auto_increment,
+    pack_id     bigint        not null,
+    name        varchar(200)  not null,
+    link_url    varchar(1000) not null,
+    price       integer       not null,
     primary key (id),
     constraint fk_pack_item_pack foreign key (pack_id) references pack (id) on delete cascade
 ) engine = InnoDB default charset = utf8mb4;

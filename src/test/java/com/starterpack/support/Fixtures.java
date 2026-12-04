@@ -65,7 +65,8 @@ public class Fixtures {
         int count = Math.max(itemPrices.length, 1);
         for (int i = 0; i < count; i++) {
             pack.addItem(PackItem.builder().pack(pack).name("품목" + (i + 1))
-                    .linkUrl("https://example.com/item/" + (i + 1)).build());
+                    .linkUrl("https://example.com/item/" + (i + 1))
+                    .price(itemPrices.length > 0 ? itemPrices[i] : 0).build());
         }
         return packRepository.save(pack);
     }
