@@ -14,6 +14,8 @@ public class AuthCookies {
 
     public static final String ACCESS = "jwt_token";
     public static final String REFRESH = "refresh_token";
+    /** 화면이 카카오로 보내기 전에 넣는 확인 값. 콜백이 state 와 맞춰 보고 지운다. */
+    public static final String KAKAO_STATE = "kakao_state";
 
     private final boolean secure;
     private final Duration accessMaxAge;
@@ -43,6 +45,10 @@ public class AuthCookies {
 
     public ResponseCookie clearRefresh() {
         return cookie(REFRESH, "", Duration.ZERO);
+    }
+
+    public ResponseCookie clearKakaoState() {
+        return cookie(KAKAO_STATE, "", Duration.ZERO);
     }
 
     private ResponseCookie cookie(String name, String value, Duration maxAge) {

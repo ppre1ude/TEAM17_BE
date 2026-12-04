@@ -332,6 +332,7 @@ packDeleted:boolean, isLiked:boolean, isBookmarked:false
   - `SafeRedirect.path(String state)`: `/`로 시작하고 둘째 글자가 `/`나 `\`가 아니며 제어 문자가 없으면 그대로, 아니면 `"/"`.
   - `NicknameService.uniqueFrom(String base)`: 쓰이지 않으면 그대로, 쓰이면 뒤에 2부터 숫자를 붙인다. `base`가 비었으면 지금의 임의 닉네임을 쓴다. 50자를 넘지 않게 자른다.
   - `GET /api/auth/kakao/callback?code&state`: 성공하면 쿠키 둘 + 302 `app.frontend-url + SafeRedirect.path(state)`. `code`가 없거나(사용자가 취소) 카카오 요청이 실패하거나 회원이 비활성이면 쿠키 없이 302 `app.frontend-url + "/login"`.
+  - (전체 검토 뒤 더함) `state`는 `확인 값:경로`다. 확인 값이 `kakao_state` 쿠키와 같을 때만 진행하고 쿠키를 지운다. 다르거나 없으면 카카오를 부르지 않고 `/login`으로 보낸다(설계 9.3).
   - 회원 찾기는 `(KAKAO, provider_id)`로만 한다. 이메일은 받지 않고 NULL로 둔다.
 
 - [ ] **1단계: 실패하는 테스트.** `KakaoApiClient`는 `@MockitoBean`으로 바꾼다.
@@ -370,7 +371,7 @@ void 나머지는_루트(String s)                                        // Rev
 
 - Produces:
   - `DELETE /api/auth/me`: 204 + 쿠키 둘 지움. 데모 계정(`provider == DEMO`)과 운영 계정(`role == ADMIN`)은 403.
-  - `Member.withdraw()`: `isActive=false`, `withdrawnAt=지금`, `email`·`password`·`providerId`·`profileImageUrl`을 NULL로, `nickname`을 `"withdrawn-" + userId`로.
+  - `Member.withdraw()`: `isActive=false`, `withdrawnAt=지금`, `email`·`password`·`providerId`·`profileImageUrl`을 NULL로, `nickname`을 `"withdrawn-" + 임의 UUID`로(전체 검토 뒤 바꿈: 회원 번호면 남이 그 닉네임을 먼저 차지해 탈퇴를 막을 수 있다).
   - `Member.displayName()`: 탈퇴했으면 `"탈퇴한 회원"`, 아니면 닉네임. `Member.displayProfileImageUrl()`: 탈퇴했거나 없으면 `""`. 작업 10~12의 응답이 작성자를 넣을 때 이 둘만 쓴다.
   - `KakaoApiClient.unlink(String providerId)`: `POST https://kapi.kakao.com/v1/user/unlink`, 헤더 `Authorization: KakaoAK {kakao.admin-key}`, 본문 `target_id_type=user_id&target_id={providerId}`. 실패하면 로그만 남기고 탈퇴는 계속한다.
   - 관리자 화면의 `toggle-active`는 탈퇴한 회원을 되살리지 않는다(아무 일도 하지 않는다).

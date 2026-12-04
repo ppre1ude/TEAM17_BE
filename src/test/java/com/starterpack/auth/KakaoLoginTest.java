@@ -19,6 +19,7 @@ import com.starterpack.member.entity.Member.Provider;
 import com.starterpack.member.entity.Role;
 import com.starterpack.member.repository.MemberRepository;
 import com.starterpack.support.IntegrationTest;
+import jakarta.servlet.http.Cookie;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.dao.DataIntegrityViolationException;
@@ -28,6 +29,7 @@ import org.springframework.test.web.servlet.ResultActions;
 class KakaoLoginTest extends IntegrationTest {
 
     private static final String FRONT = "http://localhost:5173";
+    private static final String NONCE = "3f1c9a52-test-nonce";
 
     @Autowired MemberRepository memberRepository;
     @Autowired JwtTokenUtil jwtTokenUtil;
@@ -39,8 +41,19 @@ class KakaoLoginTest extends IntegrationTest {
                 new KakaoAccount(new Profile(nickname, "https://img.example.test/" + kakaoId + ".jpg"))));
     }
 
-    private ResultActions callback(String query) throws Exception {
-        return mvc.perform(get("/api/auth/kakao/callback?" + query));
+    /** 화면이 하듯 확인 값을 kakao_state 쿠키와 state 앞머리에 싣고 돌아온다. */
+    private ResultActions login(String code, String returnPath) throws Exception {
+        return mvc.perform(get("/api/auth/kakao/callback").queryParam("code", code)
+                .queryParam("state", NONCE + ":" + returnPath).cookie(new Cookie("kakao_state", NONCE)));
+    }
+
+    private ResultActions login(String code) throws Exception {
+        return login(code, "/");
+    }
+
+    private static void assertNotLoggedIn(MockHttpServletResponse response) {
+        assertThat(response.getCookie("jwt_token")).isNull();
+        assertThat(response.getCookie("refresh_token")).isNull();
     }
 
     private Member kakaoMember(long kakaoId) {
@@ -51,7 +64,7 @@ class KakaoLoginTest extends IntegrationTest {
     void 처음_온_카카오_회원은_가입되고_state_경로로_돌아간다() throws Exception {
         kakaoKnows("c1", 1001, "민수");
 
-        MockHttpServletResponse response = callback("code=c1&state=/starterpack/3")
+        MockHttpServletResponse response = login("c1", "/starterpack/3")
                 .andExpect(status().isFound())
                 .andExpect(header().string("Location", FRONT + "/starterpack/3"))
                 .andReturn().getResponse();
@@ -65,6 +78,46 @@ class KakaoLoginTest extends IntegrationTest {
         assertThat(jwtTokenUtil.parseAccess(response.getCookie("jwt_token").getValue())).contains(member.getUserId());
         assertThat(jwtTokenUtil.parseRefresh(response.getCookie("refresh_token").getValue()))
                 .contains(member.getUserId());
+        assertThat(response.getHeaders("Set-Cookie"))
+                .anySatisfy(header -> assertThat(header).startsWith("kakao_state=;").contains("Max-Age=0"));
+    }
+
+    @Test
+    void 가려던_경로의_물음표와_콜론도_그대로_돌아온다() throws Exception {
+        kakaoKnows("c1", 1001, "민수");
+
+        login("c1", "/mypage?tab=mine&t=12:30").andExpect(status().isFound())
+                .andExpect(header().string("Location", FRONT + "/mypage?tab=mine&t=12:30"));
+    }
+
+    @Test
+    void 확인_값이_이_브라우저의_쿠키와_다르면_로그인시키지_않는다() throws Exception {
+        MockHttpServletResponse response = mvc.perform(get("/api/auth/kakao/callback").queryParam("code", "c1")
+                        .queryParam("state", "attacker-nonce:/").cookie(new Cookie("kakao_state", NONCE)))
+                .andExpect(status().isFound())
+                .andExpect(header().string("Location", FRONT + "/login"))
+                .andReturn().getResponse();
+
+        assertNotLoggedIn(response);
+        verifyNoInteractions(kakao);
+    }
+
+    @Test
+    void 확인_값_쿠키가_없으면_로그인시키지_않는다() throws Exception {
+        for (String state : new String[] {NONCE + ":/", ":/", "/starterpack/3"}) {
+            MockHttpServletResponse response = mvc.perform(get("/api/auth/kakao/callback")
+                            .queryParam("code", "c1").queryParam("state", state))
+                    .andExpect(status().isFound())
+                    .andExpect(header().string("Location", FRONT + "/login"))
+                    .andReturn().getResponse();
+            assertNotLoggedIn(response);
+        }
+        mvc.perform(get("/api/auth/kakao/callback").queryParam("code", "c1").cookie(new Cookie("kakao_state", NONCE)))
+                .andExpect(header().string("Location", FRONT + "/login"));
+        mvc.perform(get("/api/auth/kakao/callback").queryParam("code", "c1").queryParam("state", ":/")
+                        .cookie(new Cookie("kakao_state", "")))
+                .andExpect(header().string("Location", FRONT + "/login"));
+        verifyNoInteractions(kakao);
     }
 
     @Test
@@ -72,9 +125,9 @@ class KakaoLoginTest extends IntegrationTest {
         kakaoKnows("c1", 1001, "민수");
         kakaoKnows("c2", 1001, "이름바꿈");
 
-        callback("code=c1").andExpect(status().isFound());
+        login("c1").andExpect(status().isFound());
         Long first = kakaoMember(1001).getUserId();
-        callback("code=c2").andExpect(status().isFound());
+        login("c2").andExpect(status().isFound());
 
         assertThat(kakaoMember(1001).getUserId()).isEqualTo(first);
         assertThat(memberRepository.count()).isEqualTo(1);
@@ -86,8 +139,8 @@ class KakaoLoginTest extends IntegrationTest {
         kakaoKnows("c1", 1001, "민수");
         kakaoKnows("c2", 1002, "민수");
 
-        callback("code=c1").andExpect(status().isFound());
-        callback("code=c2").andExpect(status().isFound());
+        login("c1").andExpect(status().isFound());
+        login("c2").andExpect(status().isFound());
 
         assertThat(kakaoMember(1001).getNickname()).isEqualTo("민수2");
         assertThat(kakaoMember(1002).getNickname()).isEqualTo("민수3");
@@ -97,7 +150,7 @@ class KakaoLoginTest extends IntegrationTest {
     void 닉네임이_없으면_임의_닉네임을_붙인다() throws Exception {
         kakaoKnows("c1", 1001, null);
 
-        callback("code=c1").andExpect(status().isFound());
+        login("c1").andExpect(status().isFound());
 
         assertThat(kakaoMember(1001).getNickname()).isNotBlank();
     }
@@ -107,8 +160,8 @@ class KakaoLoginTest extends IntegrationTest {
         kakaoKnows("c1", 1001, "하나");
         kakaoKnows("c2", 1002, "둘");
 
-        callback("code=c1").andExpect(status().isFound());
-        callback("code=c2").andExpect(status().isFound());
+        login("c1").andExpect(status().isFound());
+        login("c2").andExpect(status().isFound());
         memberRepository.flush();
 
         assertThat(kakaoMember(1001).getEmail()).isNull();
@@ -125,22 +178,24 @@ class KakaoLoginTest extends IntegrationTest {
     }
 
     @Test
-    void state가_없거나_바깥_주소면_루트로_돌아간다() throws Exception {
+    void state의_경로가_바깥_주소면_루트로_돌아간다() throws Exception {
         kakaoKnows("c1", 1001, "민수");
 
-        callback("code=c1").andExpect(header().string("Location", FRONT + "/"));
-        callback("code=c1&state=//evil.com").andExpect(header().string("Location", FRONT + "/"));
-        callback("code=c1&state=https://evil.com").andExpect(header().string("Location", FRONT + "/"));
+        for (String outside : new String[] {"//evil.com", "/\\evil.com", "https://evil.com", ""}) {
+            login("c1", outside).andExpect(header().string("Location", FRONT + "/"));
+        }
     }
 
     @Test
     void 사용자가_취소하면_로그인_화면으로_돌아간다() throws Exception {
-        MockHttpServletResponse response = callback("error=access_denied&state=/starterpack/3")
+        MockHttpServletResponse response = mvc.perform(get("/api/auth/kakao/callback")
+                        .queryParam("error", "access_denied").queryParam("state", NONCE + ":/starterpack/3")
+                        .cookie(new Cookie("kakao_state", NONCE)))
                 .andExpect(status().isFound())
                 .andExpect(header().string("Location", FRONT + "/login"))
                 .andReturn().getResponse();
 
-        assertThat(response.getHeaders("Set-Cookie")).isEmpty();
+        assertNotLoggedIn(response);
         verifyNoInteractions(kakao);
     }
 
@@ -148,25 +203,25 @@ class KakaoLoginTest extends IntegrationTest {
     void 카카오가_실패해도_500이_아니라_로그인_화면으로_간다() throws Exception {
         given(kakao.fetchAccessToken(any())).willThrow(new KakaoServerException("카카오 서버 연결 실패"));
 
-        MockHttpServletResponse response = callback("code=c1")
+        MockHttpServletResponse response = login("c1")
                 .andExpect(status().isFound())
                 .andExpect(header().string("Location", FRONT + "/login"))
                 .andReturn().getResponse();
 
-        assertThat(response.getHeaders("Set-Cookie")).isEmpty();
+        assertNotLoggedIn(response);
     }
 
     @Test
     void 비활성_카카오_회원은_로그인되지_않는다() throws Exception {
         kakaoKnows("c1", 1001, "민수");
-        callback("code=c1").andExpect(status().isFound());
+        login("c1").andExpect(status().isFound());
         kakaoMember(1001).setIsActive(false);
 
-        MockHttpServletResponse response = callback("code=c1")
+        MockHttpServletResponse response = login("c1")
                 .andExpect(status().isFound())
                 .andExpect(header().string("Location", FRONT + "/login"))
                 .andReturn().getResponse();
 
-        assertThat(response.getHeaders("Set-Cookie")).isEmpty();
+        assertNotLoggedIn(response);
     }
 }

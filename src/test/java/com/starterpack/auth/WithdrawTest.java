@@ -131,7 +131,9 @@ class WithdrawTest extends IntegrationTest {
         given(kakao.fetchUserInfo("kakao-access")).willReturn(
                 new KakaoUserInfoResponseDto(12345L, new KakaoAccount(new Profile("민수", null))));
 
-        mvc.perform(get("/api/auth/kakao/callback?code=c1")).andExpect(status().isFound());
+        mvc.perform(get("/api/auth/kakao/callback").queryParam("code", "c1").queryParam("state", "n1:/")
+                        .cookie(new Cookie("kakao_state", "n1")))
+                .andExpect(status().isFound());
 
         Member second = memberRepository.findByProviderAndProviderId(Provider.KAKAO, "12345").orElseThrow();
         assertThat(second.getUserId()).isNotEqualTo(first.getUserId());

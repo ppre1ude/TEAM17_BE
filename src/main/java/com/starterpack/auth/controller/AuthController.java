@@ -109,15 +109,28 @@ public class AuthController {
     /**
      * 카카오가 브라우저를 돌려보내는 주소. 화면이 아니라 브라우저 이동이므로 언제나 화면으로 돌려보낸다.
      * 성공하면 쿠키 둘과 함께 state 의 경로로, 사용자가 취소했거나 실패하면 쿠키 없이 로그인 화면으로 보낸다.
+     *
+     * <p>state 는 "확인 값:돌아갈 경로"다. 확인 값이 이 브라우저의 kakao_state 쿠키와 같아야 한다.
+     * 남이 자기 카카오 계정의 인가 코드를 담은 링크를 보내 그 계정으로 로그인시키는 것을 막는다.
      */
     @GetMapping("/kakao/callback")
     @Operation(summary = "[내부 API] 카카오 로그인 콜백", description = "카카오가 준 인가 코드로 로그인하거나 가입시킵니다.")
     public void kakaoCallback(
             @RequestParam(required = false) String code,
             @RequestParam(required = false) String state,
+            @CookieValue(name = AuthCookies.KAKAO_STATE, required = false) String expectedNonce,
             HttpServletResponse response
     ) throws IOException {
+        if (expectedNonce != null) {
+            addCookie(response, authCookies.clearKakaoState());
+        }
         if (code == null) {
+            response.sendRedirect(frontend("/login"));
+            return;
+        }
+        String returnPath = returnPathOf(state, expectedNonce);
+        if (returnPath == null) {
+            log.warn("카카오 로그인 거절: state 의 확인 값이 kakao_state 쿠키와 맞지 않음");
             response.sendRedirect(frontend("/login"));
             return;
         }
@@ -132,7 +145,16 @@ public class AuthController {
         }
 
         issueCookies(response, member);
-        response.sendRedirect(frontend(SafeRedirect.path(state)));
+        response.sendRedirect(frontend(SafeRedirect.path(returnPath)));
+    }
+
+    /** state 가 "확인 값:경로"이고 확인 값이 쿠키와 같으면 경로, 아니면 null. */
+    private static String returnPathOf(String state, String expectedNonce) {
+        if (state == null || expectedNonce == null || expectedNonce.isEmpty()) {
+            return null;
+        }
+        String prefix = expectedNonce + ":";
+        return state.startsWith(prefix) ? state.substring(prefix.length()) : null;
     }
 
     private String frontend(String path) {
