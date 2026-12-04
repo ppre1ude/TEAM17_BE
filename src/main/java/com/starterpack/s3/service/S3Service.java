@@ -26,7 +26,7 @@ public class S3Service {
     private final S3Presigner s3Presigner;
     private static final Duration PRESIGNED_URL_EXPIRATION = Duration.ofMinutes(5);
 
-    @Value("${cloud.aws.s3.bucket}")
+    @Value("${storage.bucket}")
     private String bucket;
 
     public List<PresignedUrlsResponseDto> generatePresignedUrls(String dirName, PresignedUrlsRequestDto requestDto) {

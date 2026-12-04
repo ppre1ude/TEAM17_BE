@@ -60,7 +60,7 @@ public class SecurityConfig {
     public WebSecurityCustomizer webSecurityCustomizer() {
         return (web) -> web.ignoring()
                 .requestMatchers(PathRequest.toStaticResources().atCommonLocations())
-                .requestMatchers("/favicon.ico", "/.well-known/**", "/h2-console/**");
+                .requestMatchers("/favicon.ico", "/.well-known/**");
     }
 
     @Bean
