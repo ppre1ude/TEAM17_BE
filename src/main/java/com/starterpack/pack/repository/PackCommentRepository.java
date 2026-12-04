@@ -15,8 +15,23 @@ import org.springframework.stereotype.Repository;
 @Repository
 public interface PackCommentRepository extends JpaRepository<PackComment, Long> {
 
+    /**
+     * 지운 댓글은 살아 있는 답글이 있을 때만 자리를 남긴다. 답글 없는 지운 댓글과 지운 답글은 나오지 않는다.
+     * (답글은 한 단계뿐이다.)
+     */
     @EntityGraph(attributePaths = {"author", "parent"})
-    Page<PackComment> findByPackId(Long packId, Pageable pageable);
+    @Query(value = """
+        SELECT c FROM PackComment c
+        WHERE c.pack.id = :packId
+          AND (c.deleted = false
+               OR EXISTS (SELECT 1 FROM PackComment r WHERE r.parent = c AND r.deleted = false))
+    """, countQuery = """
+        SELECT COUNT(c) FROM PackComment c
+        WHERE c.pack.id = :packId
+          AND (c.deleted = false
+               OR EXISTS (SELECT 1 FROM PackComment r WHERE r.parent = c AND r.deleted = false))
+    """)
+    Page<PackComment> findVisibleByPackId(@Param("packId") Long packId, Pageable pageable);
 
     @Modifying
     @Query("UPDATE PackComment c SET c.likeCount = c.likeCount + 1 WHERE c.id = :id")

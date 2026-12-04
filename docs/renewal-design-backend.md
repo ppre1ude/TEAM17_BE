@@ -238,7 +238,7 @@ erDiagram
 ### 7.4 처음 데이터
 
 - 취미 6개: 베이킹, 캠핑, 러닝, 독서, 헬스, 요리. 번호는 프론트엔드 `src/constants/categories.ts`와 같게 둔다.
-- 운영 계정(회원 1번): 닉네임 "장비빨", 역할 ADMIN. 관리자 화면에도 이 계정으로 들어간다. 로그인할 이메일과 비밀번호는 배포 설정(`ADMIN_EMAIL`, `ADMIN_PASSWORD`)으로 사용자가 넣는다. 공개 저장소에 적지 않는다. 서버가 뜰 때마다 그 값으로 맞춘다. 둘 중 하나라도 없거나 그 이메일을 다른 회원이 쓰고 있으면 바꾸지 않고 로그만 남긴다(서버는 뜬다).
+- 운영 계정(회원 1번): 닉네임 "장비빨", 역할 ADMIN. 관리자 화면에도 이 계정으로 들어간다. 로그인할 이메일과 비밀번호는 배포 설정(`ADMIN_EMAIL`, `ADMIN_PASSWORD`)으로 사용자가 넣는다. 공개 저장소에 적지 않는다. 서버가 뜰 때마다 그 값으로 맞춘다. 둘 중 하나라도 없거나, 그 이메일을 다른 회원이 쓰고 있거나, 비밀번호가 72바이트를 넘으면 바꾸지 않고 로그만 남긴다(서버는 뜬다). 바꾸지 않았을 때 앞 배포에서 넣은 이메일과 비밀번호는 DB에 남아 계속 로그인된다.
 - 데모 계정(회원 2번): 닉네임 "데모 계정", provider `DEMO`, 비밀번호 없음. `POST /api/auth/demo`로만 들어간다.
 - 팩 17개(품목 83개): 프론트엔드 `src/mocks/fixtures/seed.json`의 팩을 운영 계정의 글로 넣는다. 작성일은 시드의 값(가격을 확인한 날, 2026-11-30)을 그대로 쓴다. 사진은 없다. 좋아요·저장·댓글 수는 0에서 시작한다. 해시태그 39개와 팩마다의 순서도 시드 그대로 넣는다.
 - 처음 데이터는 `scripts/seed-to-sql.mjs`가 시드에서 만든 `V2__seed.sql`이다. 직접 고치지 않는다.
@@ -265,7 +265,7 @@ erDiagram
 | `POST /api/starterPack/packs`, `PATCH /api/starterPack/packs/{id}` | 품목마다 이름·가격 필수, 링크는 선택(프론트엔드 팩 작성 설계와 같다). 팩 `price`는 받지 않는다                                                    |
 | `DELETE /api/starterPack/packs/{id}`                    | 행을 지우지 않고 `deleted_at`을 채운다                                                                            |
 | `POST /api/starterPack/packs/{id}/like`, `.../bookmark`  | 그대로                                                                                                           |
-| `GET`·`POST /api/starterPack/{packId}/comments`         | 작성자 `name`은 닉네임. `isMine`, `likeCount`, `isLiked`를 채운다. 목록은 먼저 쓴 순서이고 요청의 `sort`는 따르지 않는다. 내용은 쓴 그대로 저장한다 |
+| `GET`·`POST /api/starterPack/{packId}/comments`         | 작성자 `name`은 닉네임. `isMine`, `likeCount`, `isLiked`를 채운다. 목록은 먼저 쓴 순서이고 요청의 `sort`는 따르지 않는다. 내용은 쓴 그대로 저장한다. 지운 댓글은 살아 있는 답글이 있을 때만 `isDeleted: true`로 자리를 남기고, 그 밖에는 목록에서 빠진다 |
 | `PUT`·`DELETE /api/starterPack/comments/{commentId}`     | 그대로                                                                                                           |
 | `POST /api/starterPack/comments/{commentId}/like`       | 새 API. 댓글 좋아요                                                                                               |
 | `GET /api/feeds`                                        | `packId`, `categoryId`, `memberId`로 거른다. 응답에 `packId`, `packDeleted`를 더하고 `category`는 팩의 취미로 채운다 |
@@ -425,7 +425,7 @@ flowchart TD
 - 사용자가 직접 지울 때와 같은 서비스 코드를 쓴다. 그래야 세는 칸과 "삭제된 팩이에요" 규칙이 그대로 지켜진다.
 - 데모 계정의 팩에 다른 회원이 남긴 후기는 남고 "삭제된 팩이에요"로 보인다.
 - 서버가 한 대라서 예약 작업이 두 번 돌 걱정은 없다.
-- 되돌리기 전체가 트랜잭션 하나다. 중간에 실패하면 DB는 되돌아가고 로그에 남는다. 지워진 팩에 남아 있던 데모 계정의 좋아요·저장도 지운다.
+- 되돌리기 전체가 트랜잭션 하나다. 중간에 실패하면 DB는 되돌아가고 로그에 남는다. 그날은 다시 시도하지 않고 다음 날 지운다. 그때 이미 지운 사진 파일은 돌아오지 않는다. 지워진 팩에 남아 있던 데모 계정의 좋아요·저장도 지운다.
 
 ### 9.7 회원 탈퇴
 
@@ -451,7 +451,7 @@ flowchart TD
 
 | 서비스   | 내용                                                                   |
 | -------- | ---------------------------------------------------------------------- |
-| api      | 포크 저장소의 Dockerfile로 빌드. 메모리 상한 `-Xmx384m`, 상태 확인 `/actuator/health` |
+| api      | 포크 저장소의 Dockerfile로 빌드. 프로필 기본값 `prod`, 메모리 상한 `-Xmx384m`, 상태 확인 `/actuator/health` |
 | MySQL    | Railway MySQL 템플릿. api 서비스는 참조 변수로 접속 정보를 받는다           |
 | Bucket   | Railway Storage Bucket. 사진                                             |
 

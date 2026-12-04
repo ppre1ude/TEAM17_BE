@@ -122,6 +122,10 @@ class DemoResetTest extends IntegrationTest {
         assertThat(number("select count(*) from pack_comment where id = ? and is_deleted", mine)).isOne();
         assertThat(number("select count(*) from pack_comment where id = ? and is_deleted", theirs)).isZero();
         assertThat(number("select comment_count from pack where id = ?", pack.getId())).isOne();
+        // 되돌린 댓글이 빈 줄로 남아 쌓이지 않는다.
+        mvc.perform(get("/api/starterPack/{packId}/comments", pack.getId())).andExpect(status().isOk())
+                .andExpect(jsonPath("$.content.length()").value(1))
+                .andExpect(jsonPath("$.content[0].id").value(theirs));
     }
 
     @Test

@@ -63,7 +63,7 @@ public class PackCommentService {
             throw new BusinessException(ErrorCode.PACK_NOT_FOUND);
         }
         // 순서는 여기서 정한다. 요청의 sort 를 따르면 없는 칸은 500, 작성자의 이메일 같은 칸은 순서로 샌다.
-        Page<PackComment> page = packCommentRepository.findByPackId(packId, PageRequest.of(
+        Page<PackComment> page = packCommentRepository.findVisibleByPackId(packId, PageRequest.of(
                 pageable.getPageNumber(), pageable.getPageSize(), Sort.by("createdAt", "id")));
 
         List<Long> commentIds = page.getContent().stream().map(PackComment::getId).toList();

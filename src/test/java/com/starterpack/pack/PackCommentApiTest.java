@@ -187,9 +187,6 @@ class PackCommentApiTest extends IntegrationTest {
         Number commentId = com.jayway.jsonpath.JsonPath.read(written, "$.id");
         mvc.perform(as(writer, delete(COMMENT, commentId.longValue()))).andExpect(status().isNoContent());
         mvc.perform(get(PACK, pack.getId())).andExpect(jsonPath("$.commentCount").value(0));
-        mvc.perform(get(COMMENTS, pack.getId()))
-                .andExpect(jsonPath("$.content[0].isDeleted").value(true))
-                .andExpect(jsonPath("$.content[0].content").value(""));
     }
 
     @Test
@@ -273,5 +270,53 @@ class PackCommentApiTest extends IntegrationTest {
         mvc.perform(get(COMMENTS, pack.getId()).queryParam("sort", "nope,asc")).andExpect(status().isOk());
         mvc.perform(get(COMMENTS, pack.getId()).queryParam("sort", "author.email,asc")).andExpect(status().isOk())
                 .andExpect(jsonPath("$.content[0].id").value(first.getId()));
+    }
+
+    private long idOf(ResultActions written) throws Exception {
+        return ((Number) com.jayway.jsonpath.JsonPath.read(
+                written.andExpect(status().isCreated()).andReturn().getResponse().getContentAsString(), "$.id"))
+                .longValue();
+    }
+
+    private ResultActions reply(Member member, Pack pack, long parentId) throws Exception {
+        return mvc.perform(as(member, post(COMMENTS, pack.getId())).contentType(MediaType.APPLICATION_JSON)
+                .content("{\"content\":\"답글\",\"parentId\":" + parentId + "}"));
+    }
+
+    @Test
+    void 답글_없는_지운_댓글은_목록에서_빠진다() throws Exception {
+        Pack pack = fx.pack(fx.member("글쓴이"));
+        Member writer = fx.member("댓글쓴이");
+        long deleted = idOf(write(writer, pack, "지울 댓글"));
+        long kept = idOf(write(writer, pack, "남는 댓글"));
+
+        mvc.perform(as(writer, delete(COMMENT, deleted))).andExpect(status().isNoContent());
+        detach();
+
+        mvc.perform(get(COMMENTS, pack.getId())).andExpect(status().isOk())
+                .andExpect(jsonPath("$.content.length()").value(1))
+                .andExpect(jsonPath("$.totalElements").value(1))
+                .andExpect(jsonPath("$.content[0].id").value(kept));
+    }
+
+    @Test
+    void 답글이_남은_지운_댓글은_자리를_남기고_지운_답글은_빠진다() throws Exception {
+        Pack pack = fx.pack(fx.member("글쓴이"));
+        Member writer = fx.member("댓글쓴이");
+        Member replier = fx.member("답글쓴이");
+        long root = idOf(write(writer, pack, "지울 댓글"));
+        long liveReply = idOf(reply(replier, pack, root));
+        long deletedReply = idOf(reply(replier, pack, root));
+
+        mvc.perform(as(writer, delete(COMMENT, root))).andExpect(status().isNoContent());
+        mvc.perform(as(replier, delete(COMMENT, deletedReply))).andExpect(status().isNoContent());
+        detach();
+
+        mvc.perform(get(COMMENTS, pack.getId())).andExpect(status().isOk())
+                .andExpect(jsonPath("$.content.length()").value(2))
+                .andExpect(jsonPath("$.content[0].id").value(root))
+                .andExpect(jsonPath("$.content[0].isDeleted").value(true))
+                .andExpect(jsonPath("$.content[0].content").value(""))
+                .andExpect(jsonPath("$.content[1].id").value(liveReply));
     }
 }

@@ -51,17 +51,17 @@ Docker가 켜져 있어야 합니다. MySQL은 Testcontainers가 띄웁니다. �
 
 | 이름 | 쓰는 곳 |
 | --- | --- |
-| `SPRING_PROFILES_ACTIVE` | 운영에서는 `prod` |
+| `SPRING_PROFILES_ACTIVE` | 운영에서는 `prod`. Docker 이미지의 기본값이다 |
 | `DB_URL`, `DB_USERNAME`, `DB_PASSWORD` | MySQL |
 | `JWT_SECRET` | 로그인 토큰 서명 키 |
 | `FRONTEND_URL` | 화면 주소. 카카오 로그인 뒤 돌아갈 곳 |
 | `KAKAO_CLIENT_ID`, `KAKAO_CLIENT_SECRET`, `KAKAO_ADMIN_KEY`, `KAKAO_REDIRECT_URI` | 카카오 로그인 |
 | `STORAGE_ENDPOINT`, `STORAGE_REGION`, `STORAGE_BUCKET`, `STORAGE_ACCESS_KEY`, `STORAGE_SECRET_KEY`, `STORAGE_PATH_STYLE` | 사진 저장소(S3 호환) |
-| `ADMIN_EMAIL`, `ADMIN_PASSWORD` | 운영 계정. 비워 두면 서버는 뜨고 운영 계정으로 로그인만 할 수 없습니다 |
+| `ADMIN_EMAIL`, `ADMIN_PASSWORD` | 운영 계정. 서버가 뜰 때 이 값으로 맞춥니다. 둘 중 하나라도 비면 바꾸지 않습니다(앞에서 넣은 값은 DB에 남습니다). 비밀번호는 72바이트까지입니다 |
 
 ### 처음 데이터
 
-`src/main/resources/db/migration/V2__seed.sql`은 화면 저장소의 목 시드에서 만듭니다. 직접 고치지 않습니다.
+`src/main/resources/db/migration/V2__seed.sql`은 화면 저장소의 목 시드에서 만듭니다. 직접 고치지 않습니다. **첫 배포 뒤에는 다시 만들지 않습니다.** 이미 적용된 파일이 바뀌면 Flyway가 서버를 띄우지 않습니다. 바뀐 값은 `V3`로 넣습니다.
 
 ```bash
 node scripts/seed-to-sql.mjs <화면 저장소>/src/mocks/fixtures/seed.json > src/main/resources/db/migration/V2__seed.sql

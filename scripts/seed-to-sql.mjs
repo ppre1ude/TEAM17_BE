@@ -1,5 +1,6 @@
 // 프론트엔드 목 시드(seed.json)를 읽어 처음 데이터 SQL 을 찍는다.
 //   node scripts/seed-to-sql.mjs C:/TEAM17_FE/src/mocks/fixtures/seed.json > src/main/resources/db/migration/V2__seed.sql
+// 첫 배포 뒤에는 다시 만들지 않는다. 이미 적용된 V2 가 바뀌면 Flyway 가 서버를 띄우지 않는다. 바뀐 값은 V3 로 넣는다.
 // 넣는 것: 취미, 운영 계정(1번)과 데모 계정(2번), 팩과 품목, 팩의 해시태그.
 // 넣지 않는 것: 시드의 회원, 후기, 댓글, 좋아요, 저장.
 import { readFileSync } from 'node:fs';

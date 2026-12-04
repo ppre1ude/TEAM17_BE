@@ -132,4 +132,28 @@ class SeedTest extends IntegrationTest {
         assertThat(pack.getCategory().getId()).isGreaterThan(6L);
         assertThat(pack.getItems().get(0).getId()).isGreaterThan(83L);
     }
+
+    @Test
+    void 운영_비밀번호가_72바이트를_넘으면_서버는_뜨고_운영_계정은_그대로다() {
+        String before = admin().getPassword();
+
+        // BCrypt 는 72바이트까지만 받는다. 한글 25자는 75바이트다.
+        new AdminAccountInitializer(memberRepository, passwordEncoder, "admin@example.com", "가".repeat(25)).run(null);
+        em.flush();
+        em.clear();
+
+        assertThat(admin().getPassword()).isEqualTo(before);
+    }
+
+    @Test
+    void 운영_이메일이_칸보다_길면_서버는_뜨고_운영_계정은_그대로다() {
+        String before = admin().getEmail();
+
+        new AdminAccountInitializer(memberRepository, passwordEncoder, "a".repeat(89) + "@example.com", "some-password")
+                .run(null);
+        em.flush();
+        em.clear();
+
+        assertThat(admin().getEmail()).isEqualTo(before);
+    }
 }

@@ -23,10 +23,11 @@ app:
     secure: true
 
 kakao:
-  client-id: ${KAKAO_CLIENT_ID}
-  client-secret: ${KAKAO_CLIENT_SECRET}
-  admin-key: ${KAKAO_ADMIN_KEY}
-  redirect-uri: ${KAKAO_REDIRECT_URI}
+  # 카카오 앱을 등록하기 전에도 서버는 뜬다(배포 점검표 2단계). 비어 있으면 카카오 로그인만 되지 않는다.
+  client-id: ${KAKAO_CLIENT_ID:}
+  client-secret: ${KAKAO_CLIENT_SECRET:}
+  admin-key: ${KAKAO_ADMIN_KEY:}
+  redirect-uri: ${KAKAO_REDIRECT_URI:}
   token-uri: https://kauth.kakao.com/oauth/token
   user-info-uri: https://kapi.kakao.com/v2/user/me
   unlink-uri: https://kapi.kakao.com/v1/user/unlink
@@ -40,7 +41,7 @@ storage:
   path-style: ${STORAGE_PATH_STYLE:false}
 
 admin:
-  # 비워 두면 서버는 뜨고 운영 계정으로 로그인만 할 수 없다.
+  # 둘 중 하나라도 비면 서버는 뜨고 운영 계정을 바꾸지 않는다(앞 배포에서 넣은 이메일·비밀번호는 DB에 남는다).
   email: ${ADMIN_EMAIL:}
   password: ${ADMIN_PASSWORD:}
 
