@@ -1,11 +1,11 @@
 package com.starterpack.config;
 
+import com.starterpack.auth.AuthCookies;
 import com.starterpack.auth.exception.CustomAccessDeniedHandler;
 import com.starterpack.auth.exception.CustomAuthenticationEntryPoint;
 import com.starterpack.auth.jwt.JwtTokenFilter;
-import com.starterpack.auth.jwt.JwtTokenResolver;
 import com.starterpack.auth.jwt.JwtTokenUtil;
-import java.util.List;
+import com.starterpack.auth.service.MemberDetailsServiceImpl;
 import lombok.RequiredArgsConstructor;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.autoconfigure.security.servlet.PathRequest;
@@ -18,7 +18,6 @@ import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configuration.EnableWebSecurity;
 import org.springframework.security.config.annotation.web.configuration.WebSecurityCustomizer;
 import org.springframework.security.config.http.SessionCreationPolicy;
-import org.springframework.security.core.userdetails.UserDetailsService;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.http.HttpMethod;
 import org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter;
@@ -33,12 +32,12 @@ import org.springframework.security.web.csrf.CsrfTokenRequestHandler;
 public class SecurityConfig {
 
     private final JwtTokenUtil jwtTokenUtil;
-    private final UserDetailsService userDetailsService;
+    private final MemberDetailsServiceImpl memberDetailsService;
     private final CustomAuthenticationEntryPoint customAuthenticationEntryPoint;
     private final CustomAccessDeniedHandler customAccessDeniedHandler;
-    private final JwtTokenResolver jwtTokenResolver;
+    private final AuthCookies authCookies;
 
-    /** 로그인도 CSRF 검사도 필요 없는 주소. 공개 경로는 이 파일의 목록에만 둔다. */
+    /** 로그인도 CSRF 검사도 필요 없는 주소. 공개 경로는 이 파일의 목록에만 둔다(필터는 목록을 갖지 않는다). */
     private static final String[] AUTH_ENTRY_URLS = {
             "/api/auth/signup",
             "/api/auth/login",
@@ -57,6 +56,14 @@ public class SecurityConfig {
             "/api/feeds",
             "/api/files/**"
     };
+
+    /**
+     * 두 보안 체인이 함께 쓰는 필터. 빈으로 등록하지 않는다.
+     * 빈이면 스프링 부트가 보안 체인 밖의 모든 요청에도 한 번 더 건다.
+     */
+    private JwtTokenFilter jwtTokenFilter() {
+        return new JwtTokenFilter(memberDetailsService, jwtTokenUtil, authCookies);
+    }
 
     @Bean
     public WebSecurityCustomizer webSecurityCustomizer() {
@@ -103,12 +110,7 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.POST, "/api/auth/logout").permitAll()
                         .anyRequest().authenticated()
                 )
-                .addFilterBefore(
-                        new JwtTokenFilter(userDetailsService, jwtTokenUtil,
-                                List.of(AUTH_ENTRY_URLS),
-                                jwtTokenResolver),
-                        UsernamePasswordAuthenticationFilter.class
-                )
+                .addFilterBefore(jwtTokenFilter(), UsernamePasswordAuthenticationFilter.class)
                 .exceptionHandling(ex -> ex
                         .authenticationEntryPoint(customAuthenticationEntryPoint)
                         .accessDeniedHandler(customAccessDeniedHandler)
@@ -129,9 +131,7 @@ public class SecurityConfig {
                 .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.IF_REQUIRED))
                 .formLogin(form -> form.disable())
                 .httpBasic(basic -> basic.disable())
-                .addFilterBefore(
-                new JwtTokenFilter(userDetailsService, jwtTokenUtil, List.of(), jwtTokenResolver),
-                UsernamePasswordAuthenticationFilter.class)
+                .addFilterBefore(jwtTokenFilter(), UsernamePasswordAuthenticationFilter.class)
                 .exceptionHandling(ex -> ex
                         .authenticationEntryPoint(customAuthenticationEntryPoint)
                         .accessDeniedHandler(customAccessDeniedHandler)

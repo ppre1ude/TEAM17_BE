@@ -1,7 +1,15 @@
 package com.starterpack.member.entity;
 
-import jakarta.persistence.*;
-import java.time.LocalDate;
+import jakarta.persistence.Column;
+import jakarta.persistence.Entity;
+import jakarta.persistence.EnumType;
+import jakarta.persistence.Enumerated;
+import jakarta.persistence.GeneratedValue;
+import jakarta.persistence.GenerationType;
+import jakarta.persistence.Id;
+import jakarta.persistence.Table;
+import java.time.LocalDateTime;
+import java.util.UUID;
 import lombok.Getter;
 import lombok.Setter;
 import org.hibernate.annotations.CreationTimestamp;
@@ -9,8 +17,7 @@ import org.hibernate.annotations.JdbcTypeCode;
 import org.hibernate.annotations.UpdateTimestamp;
 import org.hibernate.type.SqlTypes;
 
-import java.time.LocalDateTime;
-
+/** 회원. 서비스가 쓰는 것만 갖는다: 이메일, 비밀번호, 닉네임, 가입 방법, 프로필 사진. */
 @Entity
 @Getter
 @Setter
@@ -22,14 +29,13 @@ public class Member {
     @Column(name = "user_id")
     private Long userId;
 
-    @Column(nullable = false, unique = true, length = 100)
+    /** 카카오·데모 회원은 이메일이 없다(NULL). */
+    @Column(unique = true, length = 100)
     private String email;
 
+    /** 이메일로 가입한 회원만 갖는다. */
     @Column(length = 255)
     private String password;
-
-    @Column(nullable = false, length = 50)
-    private String name;
 
     @Column(nullable = false, unique = true, length = 50)
     private String nickname;
@@ -50,28 +56,12 @@ public class Member {
     @Column(nullable = false, length = 20)
     private Role role;
 
-    @Column(name = "birth_date")
-    private LocalDate birthDate;
-
-    @Enumerated(EnumType.STRING)
-    @JdbcTypeCode(SqlTypes.VARCHAR)
-    @Column(name = "gender", length = 20)
-    private Gender gender;
-
-    @Column(name = "phone_number", length = 20)
-    private String phoneNumber;
-
-    @Column(name = "hobby", length = 200)
-    private String hobby;
-
-    @Column(name = "bio", length = 500)
-    private String bio;
-
-    @Column(name = "refresh_token", length = 500)
-    private String refreshToken;
-
     @Column(name = "is_active", nullable = false)
     private Boolean isActive = true;
+
+    /** 탈퇴한 때. 관리자가 비활성화한 회원과 가린다(그쪽은 NULL). */
+    @Column(name = "withdrawn_at")
+    private LocalDateTime withdrawnAt;
 
     @CreationTimestamp
     @Column(name = "created_at", nullable = false, updatable = false)
@@ -83,46 +73,49 @@ public class Member {
 
     public Member() {}
 
-    public Member(String email, String password, String name, String nickname, Provider provider, String providerId, LocalDate birthDate, Gender gender, String phoneNumber) {
+    public Member(String email, String password, String nickname, Provider provider, String providerId) {
         this.email = email;
         this.password = password;
-        this.name = name;
         this.nickname = nickname;
         this.provider = provider;
         this.providerId = providerId;
         this.isActive = true;
-        this.birthDate = birthDate;
-        this.gender = gender;
-        this.phoneNumber = phoneNumber;
     }
 
-    // 일반 사용자 생성
-    public static Member createUser(String email, String password, String name, String nickname, Provider provider, String providerId, LocalDate birthDate, Gender gender, String phoneNumber) {
-        Member member = new Member(email, password, name, nickname, provider, providerId, birthDate, gender, phoneNumber);
+    public static Member createUser(String email, String password, String nickname, Provider provider,
+            String providerId) {
+        Member member = new Member(email, password, nickname, provider, providerId);
         member.setRole(Role.USER);
-        member.setProfileImageUrl("https://cdn-icons-png.flaticon.com/512/12225/12225935.png");
         return member;
     }
 
-    // 관리자 생성
-    public static Member createAdmin(String email, String password, String name, String nickname, Provider provider, String providerId, LocalDate birthDate, Gender gender, String phoneNumber) {
-        Member member = new Member(email, password, name, nickname, provider, providerId,  birthDate, gender, phoneNumber);
-        member.setRole(Role.ADMIN);
-        return member;
+    /** 탈퇴: 비활성으로 두고 사람을 알아볼 칸을 지운다. 글은 남는다. */
+    public void withdraw() {
+        this.isActive = false;
+        this.withdrawnAt = LocalDateTime.now();
+        this.email = null;
+        this.password = null;
+        this.providerId = null;
+        this.profileImageUrl = null;
+        // 미리 알 수 있는 값이면 누가 그 닉네임을 먼저 차지해 탈퇴를 막을 수 있다(유일 제약). 46자.
+        this.nickname = "withdrawn-" + UUID.randomUUID();
     }
 
-    public void updateRefreshToken(String refreshToken) {
-        this.refreshToken = refreshToken;
+    public boolean isWithdrawn() {
+        return withdrawnAt != null;
     }
 
-    // 닉네임 설정 메서드
-    public void setNickname(String nickname) {
-        this.nickname = nickname;
+    /** 글의 작성자 이름. 응답은 닉네임 대신 이것을 쓴다. */
+    public String displayName() {
+        return isWithdrawn() ? "탈퇴한 회원" : nickname;
     }
 
-    // Provider 열거형
+    /** 글의 작성자 프로필 사진. 탈퇴했거나 없으면 빈 값이다. */
+    public String displayProfileImageUrl() {
+        return isWithdrawn() || profileImageUrl == null ? "" : profileImageUrl;
+    }
+
     public enum Provider {
-        EMAIL, KAKAO
+        EMAIL, KAKAO, DEMO
     }
 }
-

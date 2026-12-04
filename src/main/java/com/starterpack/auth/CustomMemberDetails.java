@@ -40,11 +40,11 @@ public class CustomMemberDetails implements UserDetails {
     }
 
     /**
-     * 사용자의 email 반환
+     * 회원 번호를 반환한다(이메일이 없는 회원이 있다)
      */
     @Override
     public String getUsername() {
-        return member.getEmail();
+        return String.valueOf(member.getUserId());
     }
 
     /**

@@ -70,10 +70,11 @@
             <td th:text="${m.role}">USER</td>
             <td>
               <span th:class="${m.isActive} ? 'status-active' : 'status-inactive'"
-                    th:text="${m.isActive} ? '활성' : '비활성'">활성</span>
+                    th:text="${m.withdrawn} ? '탈퇴' : (${m.isActive} ? '활성' : '비활성')">활성</span>
             </td>
             <td>
-              <form th:action="@{/admin/members/{id}/toggle-active(id=${m.userId})}" method="post" style="display:inline;">
+              <form th:if="${!m.withdrawn and m.role.name() != 'ADMIN'}"
+                    th:action="@{/admin/members/{id}/toggle-active(id=${m.userId})}" method="post" style="display:inline;">
                 <input type="hidden" th:if="${_csrf != null}" th:name="${_csrf.parameterName}" th:value="${_csrf.token}"/>
                 <button type="submit" class="btn" th:text="${m.isActive} ? '비활성으로' : '활성으로'">비활성으로</button>
               </form>

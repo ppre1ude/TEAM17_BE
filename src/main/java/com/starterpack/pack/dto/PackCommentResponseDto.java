@@ -26,7 +26,7 @@ public record PackCommentResponseDto(
                 entity.getUpdatedAt(),
                 new AuthorInfo(
                         author.getUserId(),
-                        author.getName(),
+                        author.getNickname(),
                         author.getProfileImageUrl()
                 ),
                 isMine

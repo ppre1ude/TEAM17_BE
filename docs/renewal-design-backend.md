@@ -256,7 +256,7 @@ erDiagram
 | `POST /api/auth/logout`, `POST /api/auth/refresh`        | 리프레시 토큰을 DB에서 찾지 않는다(7.3)                                                                           |
 | `GET /api/auth/me`                                      | `userId`, `email`, `nickname`, `profileImageUrl`, `provider`만 준다. `provider`는 데모 계정에 탈퇴 버튼을 숨기는 데 쓴다. 목 서버도 이렇게 맞춘다 |
 | `DELETE /api/auth/me`                                   | 새 API. 회원 탈퇴(9.7). 목 서버에도 더한다                                                                          |
-| `GET /api/auth/kakao/callback`                          | 돌아갈 주소를 설정값과 `state`로 정한다(9.3)                                                                      |
+| `GET /api/auth/kakao/callback`                          | 돌아갈 주소를 설정값과 `state`로 정한다. `state`의 확인 값을 쿠키와 맞춰 본다(9.3)                                                                      |
 | `GET /api/starterPack/packs`, `GET /api/starterPack/categories/{id}/packs` | 지워진 팩을 뺀다. 응답에 `reviewCount`, `createdAt`, `updatedAt`, 품목 `price`를 더한다. 나눠 받지 않고 전부 준다 |
 | `GET /api/starterPack/packs/{id}`                       | 지워진 팩은 404                                                                                                  |
 | `POST /api/starterPack/packs`, `PATCH /api/starterPack/packs/{id}` | 품목마다 이름·링크·가격 필수. 팩 `price`는 받지 않는다                                                    |
@@ -350,17 +350,20 @@ sequenceDiagram
   participant V as Vercel rewrite
   participant A as api 서비스
   participant K as 카카오
-  B->>K: 카카오 로그인 화면<br/>redirect_uri = 화면 도메인/api/auth/kakao/callback<br/>state = 돌아갈 경로
+  B->>B: 임의 확인 값을 kakao_state 쿠키에 넣음
+  B->>K: 카카오 로그인 화면<br/>redirect_uri = 화면 도메인/api/auth/kakao/callback<br/>state = 확인 값:돌아갈 경로
   K-->>B: 302 /api/auth/kakao/callback?code&state
   B->>V: GET /api/auth/kakao/callback
   V->>A: 그대로 넘김
+  A->>A: state의 확인 값이 kakao_state 쿠키와 같은지 봄<br/>다르면 302 FRONTEND_URL/login
   A->>K: code로 토큰 받기, 회원 정보 받기
   A->>A: provider_id로 회원 찾기, 없으면 가입
-  A-->>B: Set-Cookie jwt_token, refresh_token<br/>302 FRONTEND_URL + state
+  A-->>B: Set-Cookie jwt_token, refresh_token, kakao_state 지움<br/>302 FRONTEND_URL + 돌아갈 경로
 ```
 
 - 카카오가 돌려보내는 주소가 화면 도메인의 `/api/...`이므로 프론트엔드에 콜백 화면이 필요 없다.
-- `state`는 `/`로 시작하고 `//`로 시작하지 않는 경로만 받는다. 아니면 `/`로 보낸다. 로그인 전에 가려던 곳으로 돌아오게 한다(도메인 문서 6장).
+- `state`는 `확인 값:돌아갈 경로`다. 경로는 `/`로 시작하고 `//`로 시작하지 않는 것만 받는다. 아니면 `/`로 보낸다. 로그인 전에 가려던 곳으로 돌아오게 한다(도메인 문서 6장).
+- (어시스턴트 판단) 화면은 카카오로 보내기 직전에 임의 값(`crypto.randomUUID()`)을 `kakao_state` 쿠키(`Path=/`, `Max-Age=600`, `SameSite=Lax`, 운영에서는 `Secure`)에 넣고 같은 값을 `state` 앞에 붙인다. 콜백은 둘이 같을 때만 로그인시키고 쿠키를 지운다. 다르거나 없으면 쿠키 없이 로그인 화면으로 보낸다. 이 확인이 없으면 남이 자기 카카오 계정의 인가 코드를 담은 링크를 보내, 누른 사람을 그 계정으로 로그인시킬 수 있다(누른 사람이 올린 글이 남의 계정에 쌓인다).
 - 카카오 닉네임이 이미 쓰이고 있으면 뒤에 숫자를 붙인다. 동의 항목은 닉네임과 프로필 사진만 쓴다.
 - 카카오 개발자 앱 등록과 키 발급은 사용자가 한다.
 
@@ -488,7 +491,7 @@ flowchart LR
 
 | 곳                         | 변경                                                                                     |
 | -------------------------- | ---------------------------------------------------------------------------------------- |
-| 로그인 화면                 | Google·네이버 버튼을 지운다. "데모 계정으로 시작"을 실제 모드에서도 보이고 `POST /api/auth/demo`를 부른다. 카카오 버튼은 `state`에 돌아갈 경로를 담는다 |
+| 로그인 화면                 | Google·네이버 버튼을 지운다. "데모 계정으로 시작"을 실제 모드에서도 보이고 `POST /api/auth/demo`를 부른다. 카카오 버튼은 `kakao_state` 쿠키에 확인 값을 넣고 `state`에 `확인 값:돌아갈 경로`를 담는다(9.3) |
 | 회원가입                    | 이메일, 비밀번호, 비밀번호 확인, 닉네임 한 화면으로 줄인다. 생년월일·성별·전화번호를 지운다. (어시스턴트 판단) 닉네임은 한글·영문·숫자 2~20자다 |
 | 사진 올리기                 | `x-amz-acl` 헤더를 지운다                                                                 |
 | 목 서버                     | `POST /api/auth/demo`, `DELETE /api/auth/me`를 흉내 낸다. 목 모드의 데모 버튼도 같은 API를 부른다 |

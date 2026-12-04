@@ -3,26 +3,21 @@
 
 create table member (
     user_id           bigint       not null auto_increment,
-    email             varchar(100) not null,
+    email             varchar(100),
     password          varchar(255),
-    name              varchar(50)  not null,
     nickname          varchar(50)  not null,
     provider          varchar(20),
     provider_id       varchar(100),
     profile_image_url varchar(500),
     role              varchar(20)  not null,
-    birth_date        date,
-    gender            varchar(20),
-    phone_number      varchar(20),
-    hobby             varchar(200),
-    bio               varchar(500),
-    refresh_token     varchar(500),
     is_active         bit(1)       not null,
+    withdrawn_at      datetime(6),
     created_at        datetime(6)  not null,
     updated_at        datetime(6)  not null,
     primary key (user_id),
     constraint uk_member_email unique (email),
-    constraint uk_member_nickname unique (nickname)
+    constraint uk_member_nickname unique (nickname),
+    constraint uk_member_provider unique (provider, provider_id)
 ) engine = InnoDB default charset = utf8mb4;
 
 create table category (

@@ -10,21 +10,27 @@ import jakarta.annotation.PostConstruct;
 import java.security.Key;
 import java.util.Base64;
 import java.util.Date;
-import lombok.extern.slf4j.Slf4j;
+import java.util.Optional;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 
-@Slf4j
+/**
+ * 액세스·리프레시 토큰을 만들고 읽는다.
+ * 토큰의 주체는 회원 번호다(카카오 회원은 이메일이 없을 수 있다).
+ * 토큰에 종류(typ)를 담아, 리프레시 토큰이 액세스 토큰 자리에서 통하지 않게 한다.
+ */
 @Component
 public class JwtTokenUtil {
+
+    private static final String TYPE_CLAIM = "typ";
+    private static final String ACCESS = "access";
+    private static final String REFRESH = "refresh";
 
     private final String secretKeyString;
     private final long accessExpirationMs;
     private final long refreshExpirationMs;
-
     private Key signingKey;
 
-    // @Value 어노테이션으로 .env의 값을 주입받음
     public JwtTokenUtil(
             @Value("${jwt.secret-key}") String secretKeyString,
             @Value("${jwt.access-expiration-ms}") long accessExpirationMs,
@@ -35,86 +41,57 @@ public class JwtTokenUtil {
         this.refreshExpirationMs = refreshExpirationMs;
     }
 
-    /**
-     * 의존성 주입 후 초기화를 수행하는 메서드.
-     * Base64로 인코딩된 secretKey를 Key 객체로 변환합니다.
-     */
+    /** Base64 로 적힌 키를 서명 키로 바꾼다. */
     @PostConstruct
     public void init() {
-        byte[] keyBytes = Base64.getDecoder().decode(secretKeyString);
-        this.signingKey = Keys.hmacShaKeyFor(keyBytes);
+        this.signingKey = Keys.hmacShaKeyFor(Base64.getDecoder().decode(secretKeyString));
     }
 
-    public String createAccessToken(String email, Role role) {
-        return createToken(email, role, accessExpirationMs);
-    }
-
-    public String createRefreshToken(String email) {
-        return createToken(email, null, refreshExpirationMs);
-    }
-    /**
-     * JWT 토큰을 생성
-     *
-     * @param email 토큰의 주체(subject)가 될 사용자의 이메일
-     * @param role  사용자의 권한 정보
-     * @return 생성된 JWT 토큰
-     */
-    public String createToken(String email, Role role, long expirationMs) {
+    public String createAccessToken(Long memberId, Role role) {
         Claims claims = Jwts.claims();
-        if (role != null) {
-            claims.put("role", role.getKey());
-        }
+        claims.put(TYPE_CLAIM, ACCESS);
+        claims.put("role", role.getKey());
+        return sign(claims, memberId, accessExpirationMs);
+    }
 
+    public String createRefreshToken(Long memberId) {
+        Claims claims = Jwts.claims();
+        claims.put(TYPE_CLAIM, REFRESH);
+        return sign(claims, memberId, refreshExpirationMs);
+    }
+
+    /** 유효한 액세스 토큰이면 회원 번호. 종류가 다르거나 만료·위조면 빈 값. */
+    public Optional<Long> parseAccess(String token) {
+        return parse(token, ACCESS);
+    }
+
+    /** 유효한 리프레시 토큰이면 회원 번호. 종류가 다르거나 만료·위조면 빈 값. */
+    public Optional<Long> parseRefresh(String token) {
+        return parse(token, REFRESH);
+    }
+
+    private String sign(Claims claims, Long memberId, long expirationMs) {
         Date now = new Date();
-        Date validity = new Date(now.getTime() + expirationMs);
-
         return Jwts.builder()
                 .setClaims(claims)
-                .setSubject(email)
+                .setSubject(String.valueOf(memberId))
                 .setIssuedAt(now)
-                .setExpiration(validity)
+                .setExpiration(new Date(now.getTime() + expirationMs))
                 .signWith(signingKey, SignatureAlgorithm.HS256)
                 .compact();
     }
 
-    /**
-     * 토큰에서 사용자 이메일(Subject)을 추출합니다.
-     *
-     * @param token JWT 토큰
-     * @return 추출된 이메일
-     */
-    public String getEmail(String token) {
-        return getClaims(token).getSubject();
-    }
-
-    /**
-     * 토큰의 유효성을 검증합니다.
-     *
-     * @param token JWT 토큰
-     * @return 토큰이 유효하면 true
-     */
-    public boolean validateToken(String token) {
+    private Optional<Long> parse(String token, String type) {
         try {
-            Claims claims = getClaims(token);
-            return !claims.getExpiration().before(new Date());
+            // 서명이 틀리거나 만료됐으면 여기서 예외가 난다.
+            Claims claims = Jwts.parserBuilder().setSigningKey(signingKey).build()
+                    .parseClaimsJws(token).getBody();
+            if (!type.equals(claims.get(TYPE_CLAIM, String.class))) {
+                return Optional.empty();
+            }
+            return Optional.of(Long.valueOf(claims.getSubject()));
         } catch (JwtException | IllegalArgumentException e) {
-            log.warn("유효하지 않은 JWT 토큰입니다. {}", e.getMessage());
-            return false;
+            return Optional.empty();
         }
-    }
-
-    /**
-     * 토큰에서 Claims 정보를 추출합니다.
-     *
-     * @param token JWT 토큰
-     * @return 추출된 Claims
-     * @throws JwtException 토큰 파싱 중 오류 발생 시
-     */
-    private Claims getClaims(String token) throws JwtException {
-        return Jwts.parserBuilder()
-                .setSigningKey(signingKey)
-                .build()
-                .parseClaimsJws(token)
-                .getBody();
     }
 }

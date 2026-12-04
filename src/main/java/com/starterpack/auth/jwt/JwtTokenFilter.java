@@ -1,70 +1,74 @@
 package com.starterpack.auth.jwt;
 
+import com.starterpack.auth.AuthCookies;
+import com.starterpack.auth.CustomMemberDetails;
+import com.starterpack.auth.service.MemberDetailsServiceImpl;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.http.Cookie;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import java.io.IOException;
-import java.util.Arrays;
-import java.util.List;
+import java.util.Optional;
+import java.util.function.Function;
 import lombok.RequiredArgsConstructor;
-import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.HttpHeaders;
+import org.springframework.http.ResponseCookie;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.context.SecurityContextHolder;
-import org.springframework.security.core.userdetails.UserDetails;
-import org.springframework.security.core.userdetails.UserDetailsService;
-import org.springframework.util.AntPathMatcher;
 import org.springframework.web.filter.OncePerRequestFilter;
+import org.springframework.web.util.WebUtils;
 
 /**
- * API 요청을 가로채 JWT 토큰을 검증하는 필터
- * 요청 헤더의 JWT 토큰을 검증하고, 유효하다면 Spring Security 컨텍스트에
- * 인증된 사용자 정보(Authentication)를 등록함
+ * 요청의 쿠키로 누가 로그인했는지 정한다. 공개 주소에서도 돈다(로그인한 회원 기준으로 답하기 위해).
+ *
+ * 1. jwt_token 이 유효하고 회원이 활성이면 그 회원이다.
+ * 2. 아니고 refresh_token 이 유효하고 회원이 활성이면 그 회원이고, 새 jwt_token 쿠키를 붙인다.
+ * 3. 쿠키가 하나라도 있었는데 1·2 가 아니면 로그아웃 상태로 넘기고 두 쿠키를 지운다.
+ * 4. 쿠키가 없으면 아무것도 하지 않는다.
  */
-@Slf4j
 @RequiredArgsConstructor
 public class JwtTokenFilter extends OncePerRequestFilter {
 
-    // 의존성 주입은 인터페이스 타입으로 해줌, 구현체는 스프링에서 자동으로 주입
-    private final UserDetailsService userDetailsService;
+    private final MemberDetailsServiceImpl memberDetailsService;
     private final JwtTokenUtil jwtTokenUtil;
-    private final List<String> publicUrls;
-    private final JwtTokenResolver jwtTokenResolver;
-    private final AntPathMatcher pathMatcher = new AntPathMatcher();
-
-    @Override
-    protected boolean shouldNotFilter(HttpServletRequest request) throws ServletException {
-        // AntPathMatcher를 사용하여 현재 요청 URI가 공개 URL 패턴 중 하나와 일치하는지 확인
-        return publicUrls.stream()
-                .anyMatch(p -> pathMatcher.match(p, request.getRequestURI()));
-    }
+    private final AuthCookies authCookies;
 
     @Override
     protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response,
             FilterChain filterChain) throws ServletException, IOException {
-        jwtTokenResolver.resolveRequest(request)
-                .ifPresent(this::authenticate);
+        Cookie access = WebUtils.getCookie(request, AuthCookies.ACCESS);
+        Cookie refresh = WebUtils.getCookie(request, AuthCookies.REFRESH);
+
+        Optional<CustomMemberDetails> member = activeMember(access, jwtTokenUtil::parseAccess);
+        if (member.isEmpty()) {
+            member = activeMember(refresh, jwtTokenUtil::parseRefresh);
+            if (member.isPresent()) {
+                Long memberId = member.get().getMember().getUserId();
+                addCookie(response, authCookies.access(
+                        jwtTokenUtil.createAccessToken(memberId, member.get().getMember().getRole())));
+            } else if (access != null || refresh != null) {
+                addCookie(response, authCookies.clearAccess());
+                addCookie(response, authCookies.clearRefresh());
+            }
+        }
+
+        member.ifPresent(details -> SecurityContextHolder.getContext().setAuthentication(
+                new UsernamePasswordAuthenticationToken(details, null, details.getAuthorities())));
 
         filterChain.doFilter(request, response);
     }
 
-    private void authenticate(String token){
-        if (jwtTokenUtil.validateToken(token)) {
-            String email = jwtTokenUtil.getEmail(token);
-
-            UserDetails memberDetails = userDetailsService.loadUserByUsername(email);
-
-            UsernamePasswordAuthenticationToken authentication = new UsernamePasswordAuthenticationToken(
-                    memberDetails,
-                    null,
-                    memberDetails.getAuthorities()
-            );
-
-            SecurityContextHolder.getContext().setAuthentication(authentication);
-            log.info("Security Context에 '{}' 인증 정보를 저장했습니다.", email);
-        }
+    /** 쿠키의 토큰이 유효하고 그 회원이 있고 활성일 때만 회원을 돌려준다. */
+    private Optional<CustomMemberDetails> activeMember(Cookie cookie, Function<String, Optional<Long>> parser) {
+        return Optional.ofNullable(cookie)
+                .map(Cookie::getValue)
+                .flatMap(parser)
+                .flatMap(memberDetailsService::loadById)
+                .filter(CustomMemberDetails::isEnabled);
     }
 
+    private static void addCookie(HttpServletResponse response, ResponseCookie cookie) {
+        response.addHeader(HttpHeaders.SET_COOKIE, cookie.toString());
+    }
 }
