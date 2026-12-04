@@ -1,12 +1,13 @@
 package com.starterpack.admin.login;
 
+import com.starterpack.auth.AuthCookies;
 import com.starterpack.auth.dto.LocalLoginRequestDto;
-import com.starterpack.auth.dto.TokenResponseDto;
+import com.starterpack.auth.jwt.JwtTokenUtil;
+import com.starterpack.member.entity.Member;
 import com.starterpack.auth.service.AuthService;
 import jakarta.servlet.http.HttpServletResponse;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpHeaders;
-import org.springframework.http.ResponseCookie;
 import org.springframework.stereotype.Controller;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -18,6 +19,8 @@ import org.springframework.web.bind.annotation.RequestParam;
 @RequiredArgsConstructor
 public class AdminLoginController {
     private final AuthService authService;
+    private final AuthCookies authCookies;
+    private final JwtTokenUtil jwtTokenUtil;
     
 
     /**
@@ -38,18 +41,11 @@ public class AdminLoginController {
             HttpServletResponse response
     ) {
         try {
-            LocalLoginRequestDto loginRequestDto = new LocalLoginRequestDto(email, password);
-            TokenResponseDto tokenResponseDto = authService.localLogin(loginRequestDto);
-
-            ResponseCookie cookie = ResponseCookie.from("jwt_token", tokenResponseDto.accessToken())
-                    .httpOnly(true)
-                    .secure(true)
-                    .path("/")
-                    .maxAge(60 * 60)
-                    .sameSite("Lax")
-                    .build();
-
-            response.addHeader(HttpHeaders.SET_COOKIE, cookie.toString());
+            Member member = authService.localLogin(new LocalLoginRequestDto(email, password));
+            response.addHeader(HttpHeaders.SET_COOKIE, authCookies.access(
+                    jwtTokenUtil.createAccessToken(member.getUserId(), member.getRole())).toString());
+            response.addHeader(HttpHeaders.SET_COOKIE, authCookies.refresh(
+                    jwtTokenUtil.createRefreshToken(member.getUserId())).toString());
 
             // 로그인 성공 시 관리자 홈페이지로 리다이렉션
             return "redirect:/admin";

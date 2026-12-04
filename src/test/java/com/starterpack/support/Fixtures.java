@@ -40,9 +40,16 @@ public class Fixtures {
     }
 
     private Member member(String nickname, Role role) {
-        Member m = new Member("fx-" + SEQ.incrementAndGet() + "@example.com", null, nickname, nickname,
-                Member.Provider.EMAIL, null, null, null, null);
+        Member m = new Member("fx-" + SEQ.incrementAndGet() + "@example.com", null, nickname,
+                Member.Provider.EMAIL, null);
         m.setRole(role);
+        return memberRepository.save(m);
+    }
+
+    /** 데모 계정: 닉네임 "데모 계정", 이메일과 비밀번호 없음. */
+    public Member demo() {
+        Member m = new Member(null, null, "데모 계정", Member.Provider.DEMO, null);
+        m.setRole(Role.USER);
         return memberRepository.save(m);
     }
 
@@ -73,6 +80,6 @@ public class Fixtures {
     }
 
     public Cookie loginCookie(Member m) {
-        return new Cookie("jwt_token", jwtTokenUtil.createAccessToken(m.getEmail(), m.getRole()));
+        return new Cookie("jwt_token", jwtTokenUtil.createAccessToken(m.getUserId(), m.getRole()));
     }
 }

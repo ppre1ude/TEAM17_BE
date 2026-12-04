@@ -1,6 +1,5 @@
 package com.starterpack.admin.member;
 
-import com.starterpack.member.dto.MemberResponseDto;
 import com.starterpack.member.service.MemberService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.security.access.prepost.PreAuthorize;
@@ -28,10 +27,7 @@ public class AdminMemberController {
 
     @PostMapping("/{userId}/toggle-active")
     public String toggleActive(@PathVariable Long userId, RedirectAttributes redirectAttributes) {
-        MemberResponseDto member = memberService.findMemberById(userId);
-        boolean newStatus = !member.isActive();
-        memberService.updateMemberActiveStatus(userId, newStatus);
-
+        boolean newStatus = memberService.toggleActive(userId);
         redirectAttributes.addFlashAttribute("message",
                 "회원 " + userId + "번을 " + (newStatus ? "활성" : "비활성") + "으로 바꿨습니다.");
         return "redirect:/admin/members";

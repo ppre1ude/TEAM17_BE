@@ -62,16 +62,10 @@ public enum ErrorCode {
     INVALID_REFRESH_TOKEN(HttpStatus.UNAUTHORIZED,
             "S005",
             "유효하지 않은 리프레시 토큰입니다."),
-    REFRESH_TOKEN_MISMATCH(HttpStatus.UNAUTHORIZED,
-            "S006",
-            "리프레시 토큰이 일치하지 않습니다."),
     //Login
-    INVALID_LOGIN_PROVIDER(HttpStatus.BAD_REQUEST,
-            "L001",
-            "이메일 회원가입 유저가 아닙니다."),
     LOGIN_FAILED(HttpStatus.UNAUTHORIZED,
             "L002",
-            "비밀번호가 틀렸습니다."),
+            "이메일 또는 비밀번호가 올바르지 않습니다."),
     //feed
     FEED_NOT_FOUND(HttpStatus.NOT_FOUND,
             "F001",

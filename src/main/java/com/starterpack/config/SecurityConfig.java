@@ -5,6 +5,7 @@ import com.starterpack.auth.exception.CustomAuthenticationEntryPoint;
 import com.starterpack.auth.jwt.JwtTokenFilter;
 import com.starterpack.auth.jwt.JwtTokenResolver;
 import com.starterpack.auth.jwt.JwtTokenUtil;
+import com.starterpack.auth.service.MemberDetailsServiceImpl;
 import java.util.List;
 import lombok.RequiredArgsConstructor;
 import org.springframework.beans.factory.annotation.Value;
@@ -18,7 +19,6 @@ import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configuration.EnableWebSecurity;
 import org.springframework.security.config.annotation.web.configuration.WebSecurityCustomizer;
 import org.springframework.security.config.http.SessionCreationPolicy;
-import org.springframework.security.core.userdetails.UserDetailsService;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.http.HttpMethod;
 import org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter;
@@ -33,7 +33,7 @@ import org.springframework.security.web.csrf.CsrfTokenRequestHandler;
 public class SecurityConfig {
 
     private final JwtTokenUtil jwtTokenUtil;
-    private final UserDetailsService userDetailsService;
+    private final MemberDetailsServiceImpl memberDetailsService;
     private final CustomAuthenticationEntryPoint customAuthenticationEntryPoint;
     private final CustomAccessDeniedHandler customAccessDeniedHandler;
     private final JwtTokenResolver jwtTokenResolver;
@@ -104,7 +104,7 @@ public class SecurityConfig {
                         .anyRequest().authenticated()
                 )
                 .addFilterBefore(
-                        new JwtTokenFilter(userDetailsService, jwtTokenUtil,
+                        new JwtTokenFilter(memberDetailsService, jwtTokenUtil,
                                 List.of(AUTH_ENTRY_URLS),
                                 jwtTokenResolver),
                         UsernamePasswordAuthenticationFilter.class
@@ -130,7 +130,7 @@ public class SecurityConfig {
                 .formLogin(form -> form.disable())
                 .httpBasic(basic -> basic.disable())
                 .addFilterBefore(
-                new JwtTokenFilter(userDetailsService, jwtTokenUtil, List.of(), jwtTokenResolver),
+                new JwtTokenFilter(memberDetailsService, jwtTokenUtil, List.of(), jwtTokenResolver),
                 UsernamePasswordAuthenticationFilter.class)
                 .exceptionHandling(ex -> ex
                         .authenticationEntryPoint(customAuthenticationEntryPoint)
