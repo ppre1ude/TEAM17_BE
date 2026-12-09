@@ -147,6 +147,28 @@ class KakaoLoginTest extends IntegrationTest {
         assertThat(kakaoMember(1002).getNickname()).isEqualTo("민수3");
     }
 
+    /** 화면은 이 이름으로 탈퇴한 회원을 가린다. 진짜 회원이 이 이름을 가지면 그 회원의 링크가 사라진다. */
+    @Test
+    void 카카오_닉네임이_탈퇴한_회원이면_숫자를_붙인다() throws Exception {
+        kakaoKnows("c1", 1001, "탈퇴한 회원");
+
+        login("c1").andExpect(status().isFound());
+
+        assertThat(kakaoMember(1001).getNickname()).isEqualTo("탈퇴한 회원2");
+    }
+
+    /** 데모 계정이 닉네임을 바꿔 둔 사이에 이 이름을 내주면, 데모 계정을 되돌릴 때 유일 제약에 걸린다. */
+    @Test
+    void 카카오_닉네임이_데모_계정이면_숫자를_붙인다() throws Exception {
+        fx.demo().setNickname("다른이름");
+        memberRepository.flush();
+        kakaoKnows("c1", 1001, "데모 계정");
+
+        login("c1").andExpect(status().isFound());
+
+        assertThat(kakaoMember(1001).getNickname()).isEqualTo("데모 계정2");
+    }
+
     @Test
     void 닉네임이_없으면_임의_닉네임을_붙인다() throws Exception {
         kakaoKnows("c1", 1001, null);

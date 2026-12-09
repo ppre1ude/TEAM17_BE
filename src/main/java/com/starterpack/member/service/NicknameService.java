@@ -1,5 +1,6 @@
 package com.starterpack.member.service;
 
+import com.starterpack.member.entity.Member;
 import com.starterpack.member.repository.MemberRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
@@ -54,6 +55,9 @@ public class NicknameService {
     /**
      * 바라는 닉네임이 쓰이지 않으면 그대로, 쓰이면 뒤에 2부터 숫자를 붙인다.
      * 비어 있으면 임의 닉네임이다. 50자를 넘지 않게 자른다.
+     *
+     * <p>"탈퇴한 회원"과 "데모 계정"은 쓰이고 있는 이름으로 다룬다. 둘 다 빈칸이 있어 가입·고치기 규칙으로는 못 쓰고,
+     * 카카오 닉네임으로만 들어올 수 있다.
      */
     public String uniqueFrom(String base) {
         if (base == null || base.isBlank()) {
@@ -61,16 +65,21 @@ public class NicknameService {
         }
 
         String wanted = cut(base.strip(), MAX_LENGTH);
-        if (!memberRepository.existsByNickname(wanted)) {
+        if (!isTaken(wanted)) {
             return wanted;
         }
         for (int number = 2; ; number++) {
             String suffix = String.valueOf(number);
             String candidate = cut(wanted, MAX_LENGTH - suffix.length()) + suffix;
-            if (!memberRepository.existsByNickname(candidate)) {
+            if (!isTaken(candidate)) {
                 return candidate;
             }
         }
+    }
+
+    private boolean isTaken(String nickname) {
+        return nickname.equals(Member.WITHDRAWN_NAME) || nickname.equals(Member.DEMO_NICKNAME)
+                || memberRepository.existsByNickname(nickname);
     }
 
     /** 글자 수(코드 포인트)로 자른다. 이모지 가운데를 자르지 않는다. */

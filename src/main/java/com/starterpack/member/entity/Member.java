@@ -28,6 +28,11 @@ public class Member {
     public static final String NICKNAME_RULE = "^[가-힣a-zA-Z0-9]{2,20}$";
     public static final String NICKNAME_MESSAGE = "닉네임은 한글, 영문, 숫자 2~20자여야 합니다";
 
+    /** 탈퇴한 회원의 글에 보이는 이름. 화면이 이 이름으로 탈퇴한 회원을 가리므로 진짜 닉네임으로 내주지 않는다. */
+    public static final String WITHDRAWN_NAME = "탈퇴한 회원";
+    /** 데모 계정의 처음 닉네임. 데모 계정을 되돌릴 때 이 이름으로 돌아가므로 남에게 내주지 않는다. */
+    public static final String DEMO_NICKNAME = "데모 계정";
+
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     @Column(name = "user_id")
@@ -116,7 +121,7 @@ public class Member {
 
     /** 글의 작성자 이름. 응답은 닉네임 대신 이것을 쓴다. */
     public String displayName() {
-        return isWithdrawn() ? "탈퇴한 회원" : nickname;
+        return isWithdrawn() ? WITHDRAWN_NAME : nickname;
     }
 
     /** 글의 작성자 프로필 사진. 탈퇴했거나 없으면 빈 값이다. */
