@@ -267,4 +267,25 @@ class DemoResetTest extends IntegrationTest {
         assertThat(number("select count(*) from member where user_id = ? and nickname = '데모 계정' and bio is null",
                 demo.getUserId())).isOne();
     }
+
+    /**
+     * MySQL 의 유일 제약은 빈칸 글자가 달라도(전각 빈칸 등) 같은 닉네임으로 본다. 자바의 equals 로는 가려낼 수 없다.
+     * 그런 이름을 가진 회원이 있어도 되돌리기가 통째로 실패하지 않고, 데모 계정은 숫자를 붙인 이름으로 돌아간다.
+     */
+    @Test
+    void 데모_계정과_겹치는_닉네임을_가진_회원이_있어도_되돌린다() {
+        Pack pack = fx.pack(demo);
+        demo.setNickname("바꾼이름");
+        demo.setBio("소개");
+        em.flush();
+        fx.member("데모\u3000계정");
+
+        reset();
+        reset();
+
+        Member after = fx.demo();
+        assertThat(after.getNickname()).isEqualTo("데모 계정2");
+        assertThat(after.getBio()).isNull();
+        assertThat(number("select count(*) from pack where id = ? and deleted_at is not null", pack.getId())).isOne();
+    }
 }

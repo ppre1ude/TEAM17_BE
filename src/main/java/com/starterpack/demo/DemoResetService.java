@@ -58,12 +58,26 @@ public class DemoResetService {
         resetProfile(demo.getUserId());
     }
 
+    /**
+     * 처음 닉네임이 비어 있으면 그것, 남이 갖고 있으면 뒤에 2부터 숫자를 붙인 것.
+     *
+     * <p>가입에서 "데모 계정"을 막아도 DB 의 유일 제약은 빈칸 글자만 다른 이름(전각 빈칸 등)을 같은 이름으로 본다.
+     * 그런 회원이 있을 때 그대로 되돌리면 유일 제약에 걸려 되돌리기가 통째로 실패하므로, DB 에 물어서 피한다.
+     */
+    private String freeDemoNickname(Long demoId) {
+        String nickname = Member.DEMO_NICKNAME;
+        for (int number = 2; memberRepository.existsByNicknameAndUserIdNot(nickname, demoId); number++) {
+            nickname = Member.DEMO_NICKNAME + number;
+        }
+        return nickname;
+    }
+
     /** 방문자가 바꿔 둔 닉네임·소개·프로필 사진을 처음 값으로 돌린다. 위에서 영속성 컨텍스트가 비워졌으므로 다시 읽는다. */
     private void resetProfile(Long demoId) {
         Member demo = memberRepository.findById(demoId).orElseThrow();
         String photo = demo.getProfileImageUrl();
 
-        demo.setNickname(Member.DEMO_NICKNAME);
+        demo.setNickname(freeDemoNickname(demoId));
         demo.setBio(null);
         demo.setProfileImageUrl(null);
         s3Service.deleteByFileUrl(photo);
