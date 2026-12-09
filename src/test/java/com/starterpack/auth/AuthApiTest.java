@@ -65,7 +65,7 @@ class AuthApiTest extends IntegrationTest {
                 .andExpect(jsonPath("$.profileImageUrl").value(""))
                 .andExpect(jsonPath("$.provider").value("EMAIL"));
 
-        ContractAssert.hasExactKeys(result, "$", "userId", "email", "nickname", "profileImageUrl", "provider");
+        ContractAssert.hasExactKeys(result, "$", "userId", "email", "nickname", "profileImageUrl", "provider", "bio");
     }
 
     @Test
@@ -196,7 +196,27 @@ class AuthApiTest extends IntegrationTest {
                 .andExpect(jsonPath("$.userId").value(member.getUserId()))
                 .andExpect(jsonPath("$.nickname").value("회원"));
 
-        ContractAssert.hasExactKeys(result, "$", "userId", "email", "nickname", "profileImageUrl", "provider");
+        ContractAssert.hasExactKeys(result, "$", "userId", "email", "nickname", "profileImageUrl", "provider", "bio");
+    }
+
+    @Test
+    void me는_bio를_준다() throws Exception {
+        Member member = fx.member("회원");
+
+        mvc.perform(get("/api/auth/me").cookie(fx.loginCookie(member)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.bio").value(""));
+
+        member.setBio("주말마다 달립니다");
+        mvc.perform(get("/api/auth/me").cookie(fx.loginCookie(member)))
+                .andExpect(jsonPath("$.bio").value("주말마다 달립니다"));
+    }
+
+    @Test
+    void 가입_응답에_bio가_빈_글자로_있다() throws Exception {
+        signup("bio@example.com", "소개없음")
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.bio").value(""));
     }
 
     @Test

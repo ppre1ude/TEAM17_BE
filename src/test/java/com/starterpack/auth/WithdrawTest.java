@@ -83,6 +83,16 @@ class WithdrawTest extends IntegrationTest {
     }
 
     @Test
+    void 탈퇴하면_소개도_지워진다() throws Exception {
+        Member member = fx.member("떠나는회원");
+        member.setBio("소개");
+
+        withdraw(member).andExpect(status().isNoContent());
+
+        assertThat(reloaded(member).getBio()).isNull();
+    }
+
+    @Test
     void 누가_탈퇴_닉네임_모양을_먼저_차지해도_탈퇴된다() throws Exception {
         Member member = fx.member("떠나는회원");
         // 닉네임 유일 제약은 대소문자를 가리지 않는다.

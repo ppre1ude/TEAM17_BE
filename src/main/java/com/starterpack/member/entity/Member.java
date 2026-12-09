@@ -51,6 +51,10 @@ public class Member {
     @Column(name = "profile_image_url", length = 500)
     private String profileImageUrl;
 
+    /** 한 줄 소개. 없으면 NULL 이다. */
+    @Column(length = 50)
+    private String bio;
+
     @Enumerated(EnumType.STRING)
     @JdbcTypeCode(SqlTypes.VARCHAR)
     @Column(nullable = false, length = 20)
@@ -97,6 +101,7 @@ public class Member {
         this.password = null;
         this.providerId = null;
         this.profileImageUrl = null;
+        this.bio = null;
         // 미리 알 수 있는 값이면 누가 그 닉네임을 먼저 차지해 탈퇴를 막을 수 있다(유일 제약). 46자.
         this.nickname = "withdrawn-" + UUID.randomUUID();
     }
