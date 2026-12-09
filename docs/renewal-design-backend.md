@@ -260,6 +260,7 @@ erDiagram
 | `POST /api/auth/logout`, `POST /api/auth/refresh`        | 리프레시 토큰을 DB에서 찾지 않는다(7.3)                                                                           |
 | `GET /api/auth/me`                                      | `userId`, `email`, `nickname`, `profileImageUrl`, `provider`, `bio`만 준다. `bio`(한 줄 소개)는 없으면 `""`이다. `provider`는 데모 계정에 탈퇴 버튼을 숨기는 데 쓴다. 목 서버도 이렇게 맞춘다 |
 | `DELETE /api/auth/me`                                   | 새 API. 회원 탈퇴(9.7). 목 서버에도 더한다                                                                          |
+| `GET /api/members/{userId}`                             | 새 API. 로그인 없이 `userId`, `nickname`, `profileImageUrl`, `bio`만 준다. 이메일과 가입 방법은 주지 않는다. 없거나 탈퇴한 회원은 404, 관리자가 꺼 둔 회원은 200이다 |
 | `GET /api/auth/kakao/callback`                          | 돌아갈 주소를 설정값과 `state`로 정한다. `state`의 확인 값을 쿠키와 맞춰 본다(9.3)                                                                      |
 | `GET /api/starterPack/packs`, `GET /api/starterPack/categories/{id}/packs` | 지워진 팩을 뺀다. 응답에 `reviewCount`, `createdAt`, `updatedAt`, 품목 `price`를 더한다. 나눠 받지 않고 전부 준다 |
 | `GET /api/starterPack/packs/{id}`                       | 지워진 팩은 404                                                                                                  |

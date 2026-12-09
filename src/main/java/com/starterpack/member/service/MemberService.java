@@ -55,6 +55,13 @@ public class MemberService {
         });
     }
 
+    /** 남에게 보여 줄 회원. 탈퇴한 회원은 없는 회원과 같다. 관리자가 꺼 둔 회원은 보인다. */
+    public Member getProfile(Long userId) {
+        return memberRepository.findById(userId)
+                .filter(member -> !member.isWithdrawn())
+                .orElseThrow(() -> new BusinessException(ErrorCode.MEMBER_NOT_FOUND));
+    }
+
     @Transactional
     public void withdraw(Long userId) {
         memberRepository.findById(userId)
