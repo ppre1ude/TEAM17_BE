@@ -24,6 +24,10 @@ import org.hibernate.type.SqlTypes;
 @Table(name = "member")
 public class Member {
 
+    /** 가입할 때와 닉네임을 바꿀 때의 규칙. */
+    public static final String NICKNAME_RULE = "^[가-힣a-zA-Z0-9]{2,20}$";
+    public static final String NICKNAME_MESSAGE = "닉네임은 한글, 영문, 숫자 2~20자여야 합니다";
+
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     @Column(name = "user_id")

@@ -36,8 +36,8 @@ public class S3Service {
             "image/jpeg", "jpg", "image/png", "png", "image/webp", "webp", "image/gif", "gif");
     /** 1: dir, 2: 올린 회원 번호. */
     private static final Pattern KEY = Pattern.compile(
-            "(packs|feed)/(\\d+)-[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}\\.(jpg|png|webp|gif)");
-    private static final Pattern DIR = Pattern.compile("packs|feed");
+            "(packs|feed|profile)/(\\d+)-[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}\\.(jpg|png|webp|gif)");
+    private static final Pattern DIR = Pattern.compile("packs|feed|profile");
 
     private final S3Client s3Client;
     private final S3Presigner s3Presigner;

@@ -114,6 +114,21 @@ class StorageTest extends IntegrationTest {
     }
 
     @Test
+    void profile_폴더의_올릴_주소와_보기_주소를_준다() throws Exception {
+        Member member = fx.member("올리는회원");
+
+        String body = presign(member, "profile", file("image/jpeg")).andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString();
+        String fileUrl = JsonPath.read(body, "$[0].fileUrl");
+
+        assertThat(fileUrl).matches("^/api/files/profile/" + member.getUserId() + "-[0-9a-f-]{36}\\.jpg$");
+        mvc.perform(get(fileUrl))
+                .andExpect(status().isFound())
+                .andExpect(header().string("Location",
+                        org.hamcrest.Matchers.startsWith(BUCKET_URL + fileUrl.substring("/api/files/".length()) + "?")));
+    }
+
+    @Test
     void 보기_주소로_302_이동한다() throws Exception {
         mvc.perform(get("/api/files/packs/7-" + UUID + ".jpg"))
                 .andExpect(status().isFound())

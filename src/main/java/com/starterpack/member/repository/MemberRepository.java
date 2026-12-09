@@ -22,4 +22,7 @@ public interface MemberRepository extends JpaRepository<Member, Long> {
     // 닉네임 존재 여부 확인
     boolean existsByNickname(String nickname);
 
+    // 나를 뺀 다른 회원이 그 닉네임을 쓰는지 (MySQL 은 대소문자를 가리지 않아, 나를 빼지 않으면 abc → ABC 가 겹친다)
+    boolean existsByNicknameAndUserIdNot(String nickname, Long userId);
+
 }

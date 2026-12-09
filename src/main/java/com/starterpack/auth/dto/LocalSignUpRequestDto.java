@@ -1,5 +1,6 @@
 package com.starterpack.auth.dto;
 
+import com.starterpack.member.entity.Member;
 import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
@@ -19,6 +20,6 @@ public record LocalSignUpRequestDto(
         String password,
 
         @NotNull(message = "닉네임은 필수입니다")
-        @Pattern(regexp = "^[가-힣a-zA-Z0-9]{2,20}$", message = "닉네임은 한글, 영문, 숫자 2~20자여야 합니다")
+        @Pattern(regexp = Member.NICKNAME_RULE, message = Member.NICKNAME_MESSAGE)
         String nickname
 ) {}

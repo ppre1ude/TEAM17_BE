@@ -33,7 +33,7 @@ class ApiSurfaceTest extends IntegrationTest {
     void API는_설계_8_1의_표와_정확히_같다() {
         assertThat(apiMappings()).containsExactlyInAnyOrder(
                 "GET /api/auth/csrf-token", "POST /api/auth/signup", "POST /api/auth/login", "POST /api/auth/demo",
-                "POST /api/auth/logout", "POST /api/auth/refresh", "GET /api/auth/me", "DELETE /api/auth/me",
+                "POST /api/auth/logout", "POST /api/auth/refresh", "GET /api/auth/me", "PATCH /api/auth/me", "DELETE /api/auth/me",
                 "GET /api/auth/kakao/callback", "GET /api/members/{userId}",
                 "GET /api/starterPack/packs", "GET /api/starterPack/categories/{categoryId}/packs",
                 "GET /api/starterPack/packs/{id}", "POST /api/starterPack/packs", "PATCH /api/starterPack/packs/{id}",
