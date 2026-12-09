@@ -11,6 +11,7 @@ import com.starterpack.pack.repository.PackCommentRepository;
 import com.starterpack.pack.repository.PackRepository;
 import com.starterpack.pack.service.PackCommentService;
 import com.starterpack.pack.service.PackService;
+import com.starterpack.s3.service.S3Service;
 import java.util.List;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
@@ -19,6 +20,7 @@ import org.springframework.transaction.annotation.Transactional;
 /**
  * 데모 계정이 만든 것을 지워 처음 상태로 되돌린다. 방문자가 같은 계정을 같이 쓰기 때문이다.
  * 팩·후기·댓글은 사용자가 직접 지울 때와 같은 서비스 메서드로 지워서 세는 칸과 사진 파일이 같이 정리된다.
+ * 닉네임·소개·프로필 사진도 처음 값으로 돌린다.
  */
 @Service
 @RequiredArgsConstructor
@@ -31,6 +33,7 @@ public class DemoResetService {
     private final PackService packService;
     private final FeedService feedService;
     private final PackCommentService packCommentService;
+    private final S3Service s3Service;
 
     @Transactional
     public void reset() {
@@ -51,5 +54,18 @@ public class DemoResetService {
         packService.clearInteractions(demo);
         feedService.clearLikes(demo);
         packCommentService.clearLikes(demo);
+
+        resetProfile(demo.getUserId());
+    }
+
+    /** 방문자가 바꿔 둔 닉네임·소개·프로필 사진을 처음 값으로 돌린다. 위에서 영속성 컨텍스트가 비워졌으므로 다시 읽는다. */
+    private void resetProfile(Long demoId) {
+        Member demo = memberRepository.findById(demoId).orElseThrow();
+        String photo = demo.getProfileImageUrl();
+
+        demo.setNickname(Member.DEMO_NICKNAME);
+        demo.setBio(null);
+        demo.setProfileImageUrl(null);
+        s3Service.deleteByFileUrl(photo);
     }
 }

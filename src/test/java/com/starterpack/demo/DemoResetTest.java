@@ -225,4 +225,46 @@ class DemoResetTest extends IntegrationTest {
         assertThat(scheduled.cron()).isEqualTo("0 0 4 * * *");
         assertThat(scheduled.zone()).isEqualTo("Asia/Seoul");
     }
+
+    @Test
+    void 데모의_닉네임_소개_사진이_처음_값으로_돌아간다() {
+        demo.setNickname("바꾼이름");
+        demo.setBio("소개");
+        demo.setProfileImageUrl(photoOf(demo, "profile"));
+
+        reset();
+
+        Member after = fx.demo();
+        assertThat(after.getNickname()).isEqualTo("데모 계정");
+        assertThat(after.getBio()).isNull();
+        assertThat(after.getProfileImageUrl()).isNull();
+    }
+
+    @Test
+    void 데모가_올린_프로필_사진_파일을_지운다() {
+        String photo = photoOf(demo, "profile");
+        demo.setProfileImageUrl(photo);
+
+        reset();
+
+        ArgumentCaptor<DeleteObjectRequest> request = ArgumentCaptor.forClass(DeleteObjectRequest.class);
+        verify(s3).deleteObject(request.capture());
+        assertThat(request.getValue().key()).isEqualTo(photo.substring("/api/files/".length()));
+    }
+
+    /** 데모가 만든 것이 있어도(지우는 메서드가 영속성 컨텍스트를 비운다) 프로필이 돌아간다. */
+    @Test
+    void 지울_글이_있어도_프로필이_처음_값으로_돌아간다() throws Exception {
+        comment(demo, fx.pack(other));
+        fx.pack(demo);
+        // 댓글 요청이 영속성 컨텍스트를 비워서 앞의 demo 는 떨어져 있다. 다시 읽어 고친다.
+        Member changed = fx.demo();
+        changed.setNickname("바꾼이름");
+        changed.setBio("소개");
+
+        reset();
+
+        assertThat(number("select count(*) from member where user_id = ? and nickname = '데모 계정' and bio is null",
+                demo.getUserId())).isOne();
+    }
 }

@@ -115,9 +115,11 @@ public class MemberService {
 
     @Transactional
     public void withdraw(Long userId) {
-        memberRepository.findById(userId)
-                .orElseThrow(() -> new BusinessException(ErrorCode.MEMBER_NOT_FOUND))
-                .withdraw();
+        Member member = memberRepository.findById(userId)
+                .orElseThrow(() -> new BusinessException(ErrorCode.MEMBER_NOT_FOUND));
+        // 우리 주소의 파일만 지운다. 사진이 없거나 카카오가 준 바깥 주소면 아무것도 하지 않는다.
+        s3Service.deleteByFileUrl(member.getProfileImageUrl());
+        member.withdraw();
     }
 
     /**

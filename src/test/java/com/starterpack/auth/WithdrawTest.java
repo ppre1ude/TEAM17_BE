@@ -1,5 +1,8 @@
 package com.starterpack.auth;
 
+import software.amazon.awssdk.services.s3.model.DeleteObjectRequest;
+import org.mockito.ArgumentCaptor;
+import java.util.UUID;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.BDDMockito.given;
@@ -256,5 +259,27 @@ class WithdrawTest extends IntegrationTest {
                 .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
 
         assertThat(html).contains("탈퇴").doesNotContain("/admin/members/" + member.getUserId() + "/toggle-active");
+    }
+
+    @Test
+    void 탈퇴하면_올린_프로필_사진_파일을_지운다() throws Exception {
+        Member member = fx.member("떠나는회원");
+        String photo = "/api/files/profile/" + member.getUserId() + "-" + UUID.randomUUID() + ".jpg";
+        member.setProfileImageUrl(photo);
+
+        withdraw(member).andExpect(status().isNoContent());
+
+        ArgumentCaptor<DeleteObjectRequest> request = ArgumentCaptor.forClass(DeleteObjectRequest.class);
+        verify(s3).deleteObject(request.capture());
+        assertThat(request.getValue().key()).isEqualTo(photo.substring("/api/files/".length()));
+    }
+
+    @Test
+    void 카카오가_준_사진_주소는_지우려_하지_않는다() throws Exception {
+        Member member = kakaoMember("7001", "카카오회원");
+
+        withdraw(member).andExpect(status().isNoContent());
+
+        verify(s3, never()).deleteObject(any(DeleteObjectRequest.class));
     }
 }
