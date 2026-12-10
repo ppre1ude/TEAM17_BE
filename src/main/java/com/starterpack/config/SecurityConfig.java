@@ -54,6 +54,7 @@ public class SecurityConfig {
             "/api/starterPack/categories/*/packs",
             "/api/starterPack/*/comments",
             "/api/feeds",
+            "/api/members/*",
             "/api/files/**"
     };
 

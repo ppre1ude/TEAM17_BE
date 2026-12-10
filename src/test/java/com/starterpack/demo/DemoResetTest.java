@@ -225,4 +225,67 @@ class DemoResetTest extends IntegrationTest {
         assertThat(scheduled.cron()).isEqualTo("0 0 4 * * *");
         assertThat(scheduled.zone()).isEqualTo("Asia/Seoul");
     }
+
+    @Test
+    void 데모의_닉네임_소개_사진이_처음_값으로_돌아간다() {
+        demo.setNickname("바꾼이름");
+        demo.setBio("소개");
+        demo.setProfileImageUrl(photoOf(demo, "profile"));
+
+        reset();
+
+        Member after = fx.demo();
+        assertThat(after.getNickname()).isEqualTo("데모 계정");
+        assertThat(after.getBio()).isNull();
+        assertThat(after.getProfileImageUrl()).isNull();
+    }
+
+    @Test
+    void 데모가_올린_프로필_사진_파일을_지운다() {
+        String photo = photoOf(demo, "profile");
+        demo.setProfileImageUrl(photo);
+
+        reset();
+
+        ArgumentCaptor<DeleteObjectRequest> request = ArgumentCaptor.forClass(DeleteObjectRequest.class);
+        verify(s3).deleteObject(request.capture());
+        assertThat(request.getValue().key()).isEqualTo(photo.substring("/api/files/".length()));
+    }
+
+    /** 데모가 만든 것이 있어도(지우는 메서드가 영속성 컨텍스트를 비운다) 프로필이 돌아간다. */
+    @Test
+    void 지울_글이_있어도_프로필이_처음_값으로_돌아간다() throws Exception {
+        comment(demo, fx.pack(other));
+        fx.pack(demo);
+        // 댓글 요청이 영속성 컨텍스트를 비워서 앞의 demo 는 떨어져 있다. 다시 읽어 고친다.
+        Member changed = fx.demo();
+        changed.setNickname("바꾼이름");
+        changed.setBio("소개");
+
+        reset();
+
+        assertThat(number("select count(*) from member where user_id = ? and nickname = '데모 계정' and bio is null",
+                demo.getUserId())).isOne();
+    }
+
+    /**
+     * MySQL 의 유일 제약은 빈칸 글자가 달라도(전각 빈칸 등) 같은 닉네임으로 본다. 자바의 equals 로는 가려낼 수 없다.
+     * 그런 이름을 가진 회원이 있어도 되돌리기가 통째로 실패하지 않고, 데모 계정은 숫자를 붙인 이름으로 돌아간다.
+     */
+    @Test
+    void 데모_계정과_겹치는_닉네임을_가진_회원이_있어도_되돌린다() {
+        Pack pack = fx.pack(demo);
+        demo.setNickname("바꾼이름");
+        demo.setBio("소개");
+        em.flush();
+        fx.member("데모\u3000계정");
+
+        reset();
+        reset();
+
+        Member after = fx.demo();
+        assertThat(after.getNickname()).isEqualTo("데모 계정2");
+        assertThat(after.getBio()).isNull();
+        assertThat(number("select count(*) from pack where id = ? and deleted_at is not null", pack.getId())).isOne();
+    }
 }

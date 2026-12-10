@@ -42,7 +42,7 @@
 
 **비목표**
 
-- 검색, 추천, 알림, 팔로우, 프로필 수정.
+- 검색, 추천, 알림, 팔로우.
 - 많은 사용자를 위한 확장(목록 나눠 받기, 캐시, 여러 서버). 지금 규모에서는 한 서버로 충분하다.
 - 관리자 화면의 새 기능. 남기는 화면을 새 구조에 맞추기만 한다.
 
@@ -146,6 +146,7 @@ erDiagram
     varchar provider "EMAIL, KAKAO, DEMO"
     varchar provider_id "카카오 회원 번호"
     varchar profile_image_url
+    varchar bio "한 줄 소개, 50자"
     varchar role "USER, ADMIN"
     boolean is_active
     datetime withdrawn_at "탈퇴한 때"
@@ -257,8 +258,10 @@ erDiagram
 | `POST /api/auth/login`                                  | 쿠키 속성(8.3)                                                                                                   |
 | `POST /api/auth/demo`                                   | 새 API. 데모 계정으로 로그인한다                                                                                  |
 | `POST /api/auth/logout`, `POST /api/auth/refresh`        | 리프레시 토큰을 DB에서 찾지 않는다(7.3)                                                                           |
-| `GET /api/auth/me`                                      | `userId`, `email`, `nickname`, `profileImageUrl`, `provider`만 준다. `provider`는 데모 계정에 탈퇴 버튼을 숨기는 데 쓴다. 목 서버도 이렇게 맞춘다 |
+| `GET /api/auth/me`                                      | `userId`, `email`, `nickname`, `profileImageUrl`, `provider`, `bio`만 준다. `bio`(한 줄 소개)는 없으면 `""`이다. `provider`는 데모 계정에 탈퇴 버튼을 숨기는 데 쓴다. 목 서버도 이렇게 맞춘다 |
+| `PATCH /api/auth/me`                                    | 새 API. 닉네임, 한 줄 소개(50자), 프로필 사진을 고치고 내 정보를 돌려준다. 셋 다 보낸다. 닉네임은 바뀔 때만 규칙과 겹침을 본다. 사진은 `""`(없앰), 지금 값, 내가 `profile`에 올린 주소만 받고, 바뀌면 전 파일을 지운다. 데모 계정과 운영 계정도 고칠 수 있다 |
 | `DELETE /api/auth/me`                                   | 새 API. 회원 탈퇴(9.7). 목 서버에도 더한다                                                                          |
+| `GET /api/members/{userId}`                             | 새 API. 로그인 없이 `userId`, `nickname`, `profileImageUrl`, `bio`만 준다. 이메일과 가입 방법은 주지 않는다. 없거나 탈퇴한 회원은 404, 관리자가 꺼 둔 회원은 200이다 |
 | `GET /api/auth/kakao/callback`                          | 돌아갈 주소를 설정값과 `state`로 정한다. `state`의 확인 값을 쿠키와 맞춰 본다(9.3)                                                                      |
 | `GET /api/starterPack/packs`, `GET /api/starterPack/categories/{id}/packs` | 지워진 팩을 뺀다. 응답에 `reviewCount`, `createdAt`, `updatedAt`, 품목 `price`를 더한다. 나눠 받지 않고 전부 준다 |
 | `GET /api/starterPack/packs/{id}`                       | 지워진 팩은 404                                                                                                  |
@@ -390,7 +393,7 @@ sequenceDiagram
 
 - Railway 저장소는 공개 설정이 없다. 그래서 DB에는 `/api/files/{key}`를 저장하고, 볼 때마다 서버가 보기 주소로 보낸다(Railway 공식 안내의 방식). 저장소에서 내려가는 트래픽은 무료다.
 - 브라우저가 저장소에 바로 올리려면 저장소에 CORS(화면 도메인의 PUT 허용)를 설정한다.
-- `dirName`은 프론트엔드가 보내는 `packs`, `feed`만 받는다. `contentType`은 JPEG, PNG, WebP, GIF만 받는다. 올릴 주소는 10분 동안 쓸 수 있고 한 번에 10개까지 준다.
+- `dirName`은 프론트엔드가 보내는 `packs`, `feed`, `profile`(프로필 사진)만 받는다. `contentType`은 JPEG, PNG, WebP, GIF만 받는다. 올릴 주소는 10분 동안 쓸 수 있고 한 번에 10개까지 준다.
 - 보기 주소는 1시간 동안 쓸 수 있고, 이동 응답은 브라우저가 30분 동안 기억한다(`Cache-Control: private, max-age=1800`).
 - (어시스턴트 판단) 사진 주소에는 올린 회원의 번호가 들어가고(위 그림의 `7-`), 팩·후기에는 작성자가 올린 사진 주소만 넣을 수 있다. 남의 사진 주소를 내 글에 넣었다가 지워서 남의 사진 파일을 지우는 일을 막는다.
 - 프론트엔드는 올릴 때 보내던 `x-amz-acl: public-read` 헤더를 지운다(11장).
@@ -510,7 +513,7 @@ flowchart LR
 
 | 항목             | 내용                                                                                                   |
 | ---------------- | ------------------------------------------------------------------------------------------------------ |
-| 받는 항목        | 이메일 가입: 이메일, 비밀번호(암호화해 저장), 닉네임. 카카오 로그인: 카카오 회원번호, 닉네임, 프로필 사진. 공통: 올린 글과 사진, 로그인 유지 쿠키 |
+| 받는 항목        | 이메일 가입: 이메일, 비밀번호(암호화해 저장), 닉네임. 카카오 로그인: 카카오 회원번호, 닉네임, 프로필 사진. 공통: 한 줄 소개, 올린 글과 사진, 로그인 유지 쿠키 |
 | 쓰는 곳          | 로그인, 글 작성자 표시                                                                                  |
 | 보관 기간        | 탈퇴할 때까지. 탈퇴하면 9.7대로 지운다                                                                     |
 | 맡기는 곳        | 서버·DB·사진 저장(Railway), 화면 배포(Vercel), 카카오 로그인(카카오)                                       |
