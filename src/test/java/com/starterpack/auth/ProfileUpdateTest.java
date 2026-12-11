@@ -1,6 +1,7 @@
 package com.starterpack.auth;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
@@ -9,8 +10,11 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.starterpack.exception.BusinessException;
+import com.starterpack.exception.ErrorCode;
 import com.starterpack.member.entity.Member;
 import com.starterpack.member.repository.MemberRepository;
+import com.starterpack.member.service.MemberService;
 import com.starterpack.support.ContractAssert;
 import com.starterpack.support.IntegrationTest;
 import jakarta.persistence.EntityManager;
@@ -31,6 +35,7 @@ class ProfileUpdateTest extends IntegrationTest {
 
     @Autowired ObjectMapper json;
     @Autowired MemberRepository memberRepository;
+    @Autowired MemberService memberService;
     @PersistenceContext EntityManager em;
 
     private ResultActions update(Member member, Map<String, Object> body) throws Exception {
@@ -233,5 +238,17 @@ class ProfileUpdateTest extends IntegrationTest {
         mvc.perform(request.cookie(new Cookie("XSRF-TOKEN", "t")).header("X-XSRF-TOKEN", "t"))
                 .andExpect(status().isUnauthorized());
         assertThat(member.getBio()).isNull();
+    }
+
+    /** 탈퇴가 먼저 끝난 뒤에 닿은 저장. 로그인 검사를 지난 뒤에 탈퇴가 끝나면 여기까지 온다. */
+    @Test
+    void 탈퇴한_회원의_정보는_고치지_않는다() {
+        Member member = fx.member("민수");
+        member.withdraw();
+
+        assertThatThrownBy(() -> memberService.updateProfile(member.getUserId(), "새이름", "소개", ""))
+                .isInstanceOfSatisfying(BusinessException.class,
+                        e -> assertThat(e.getErrorCode()).isEqualTo(ErrorCode.MEMBER_NOT_FOUND));
+        assertThat(reloaded(member).getBio()).isNull();
     }
 }

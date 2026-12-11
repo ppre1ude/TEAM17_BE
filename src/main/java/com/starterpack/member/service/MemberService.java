@@ -74,10 +74,15 @@ public class MemberService {
      *
      * <p>닉네임은 바뀔 때만 규칙을 본다. 데모 계정("데모 계정")이나 카카오 회원의 닉네임은 가입 규칙에 맞지 않을 수 있고,
      * 그런 회원도 소개와 사진은 고칠 수 있어야 한다. 사진도 같다: 카카오가 준 바깥 주소는 그대로 두면 받는다.
+     *
+     * <p>회원의 줄을 잠그고 읽는다. 커밋할 때 모든 칸을 읽었던 값으로 다시 쓰기 때문에, 잠그지 않으면
+     * 읽은 뒤에 끝난 같은 회원의 탈퇴를 예전 값(이메일, 비밀번호, 활성)으로 덮어써 되살린다.
+     * 탈퇴가 먼저 끝났으면 없는 회원으로 본다.
      */
     @Transactional
     public Member updateProfile(Long userId, String nickname, String bio, String profileImageUrl) {
-        Member member = memberRepository.findById(userId)
+        Member member = memberRepository.findWithLockByUserId(userId)
+                .filter(found -> !found.isWithdrawn())
                 .orElseThrow(() -> new BusinessException(ErrorCode.MEMBER_NOT_FOUND));
         boolean nicknameChanged = !nickname.equals(member.getNickname());
 
